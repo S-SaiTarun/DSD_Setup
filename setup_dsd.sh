@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "========================================"
+echo "  Lightweight DSD / Verilog Setup Tool  "
+echo "========================================"
+echo ""
+
+# 1. Install system packages (Debian / Ubuntu / Linux Mint)
+echo "[1/5] Installing toolchain packages (iverilog, gtkwave, yosys, verilator, gcc, npm)..."
+sudo apt update
+sudo apt install -y iverilog gtkwave yosys verilator gcc npm curl
+
+# 2. Install netlistsvg globally via npm
+echo "[2/5] Installing netlistsvg via npm..."
+if npm install -g netlistsvg 2>/dev/null; then
+    echo "      netlistsvg installed."
+else
+    echo "      Retrying with sudo..."
+    sudo npm install -g netlistsvg
+fi
+
+# 3. Prompt user for base directory to create DSD folder
+echo ""
+DEFAULT_DIR="$HOME"
+read -r -p "Enter parent directory where 'DSD' folder should be created [${DEFAULT_DIR}]: " TARGET_DIR
+TARGET_DIR="${TARGET_DIR:-$DEFAULT_DIR}"
+# Expand ~ if user typed it
+TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
+
+if [ ! -d "$TARGET_DIR" ]; then
+    echo "Directory '$TARGET_DIR' does not exist. Creating it..."
+    mkdir -p "$TARGET_DIR"
+fi
+
+DSD_DIR="${TARGET_DIR%/}/DSD"
+echo "[3/5] Creating workspace at: $DSD_DIR"
+
+mkdir -p "$DSD_DIR/.vscode" \
+         "$DSD_DIR/01_Combinational" \
+         "$DSD_DIR/02_Sequential" \
+         "$DSD_DIR/03_FSM" \
+         "$DSD_DIR/04_Testbenches" \
+         "$DSD_DIR/05_Datapath" \
+         "$DSD_DIR/06_Protocols" \
+         "$DSD_DIR/07_FPGA" \
+         "$DSD_DIR/08_TermProjects"
+
+# 4. Copy or download gen_tb.c, then compile
+echo "[4/5] Fetching and compiling .vscode/gen_tb.c..."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GEN_TB_URL="https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/gen_tb.c"
+if [ -f "$SCRIPT_DIR/gen_tb.c" ]; then
+    echo "      Using local gen_tb.c from $SCRIPT_DIR"
+    cp "$SCRIPT_DIR/gen_tb.c" "$DSD_DIR/.vscode/gen_tb.c"
+else
+    echo "      Local gen_tb.c not found; downloading from GitHub..."
+    curl -fsSL "$GEN_TB_URL" -o "$DSD_DIR/.vscode/gen_tb.c"
+fi
+
+gcc -O2 "$DSD_DIR/.vscode/gen_tb.c" -o "$DSD_DIR/.vscode/gen_tb"
+
+# 5. Write .vscode/settings.json and README.md
+echo "[5/5] Writing .vscode/settings.json and README.md..."
+cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
+{
+  "verilog.linting.linter": "verilator",
+  "verilog.linting.enabled": true,
+  "verilog.linting.verilator.arguments": "--timing",
+  "actionButtons": {
+    "defaultColor": "#ffffff",
+    "loadNpmCommands": false,
+    "commands": [
+      {
+        "name": "$(play) Simulate",
+        "color": "#4ec9b0",
+        "singleInstance": true,
+        "command": "cd \"${fileDirname}\" && iverilog -o /tmp/sim.out *.v && vvp /tmp/sim.out"
+      },
+      {
+        "name": "$(sparkle) Auto TB",
+        "color": "#c586c0",
+        "singleInstance": true,
+        "command": "\"${workspaceFolder}/.vscode/gen_tb\" \"${file}\""
+      },
+      {
+        "name": "$(pulse) Waveform",
+        "color": "#569cd6",
+        "singleInstance": true,
+        "command": "cd \"${fileDirname}\" && iverilog -o /tmp/sim.out *.v && vvp /tmp/sim.out && gtkwave *.vcd &"
+      },
+      {
+        "name": "$(circuit-board) Schematic",
+        "color": "#ce9178",
+        "singleInstance": true,
+        "command": "cd \"${fileDirname}\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; write_json /tmp/design.json\" && netlistsvg /tmp/design.json -o schematic.svg && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' schematic.svg && code schematic.svg"
+      },
+      {
+        "name": "$(check) Lint",
+        "color": "#dcdcaa",
+        "singleInstance": true,
+        "command": "verilator --lint-only --timing -Wall \"${file}\""
+      },
+      {
+        "name": "$(trash) Clean",
+        "color": "#f44747",
+        "singleInstance": true,
+        "command": "rm -f /tmp/sim.out /tmp/design.json \"${fileDirname}\"/*.vcd \"${fileDirname}\"/*_sim \"${fileDirname}\"/schematic.svg"
+      }
+    ]
+  }
+}
+EOF
+
+cat << 'EOF' > "$DSD_DIR/.vscode/extensions.json"
+{
+  "recommendations": [
+    "mshr-h.veriloghdl",
+    "seunlanlege.action-buttons",
+    "SimonSiefke.svg-preview"
+  ]
+}
+EOF
+
+cat << 'EOF' > "$DSD_DIR/README.md"
+# Lightweight DSD / Verilog Environment
+
+A fast, zero-bloat Digital System Design (DSD) workspace using **Icarus Verilog**, **GTKWave**, **Yosys**, **Verilator**, **`netlistsvg`**, and a compiled C testbench generator (`gen_tb`).
+
+## 1. Required VS Code Extensions
+Open VS Code, press `Ctrl + Shift + X`, and install these 3 extensions:
+
+1. **Verilog-HDL/SystemVerilog/Bluespec SystemVerilog** (`mshr-h.veriloghdl`) — syntax highlighting & Verilator linting.
+2. **Action Buttons** (`seunlanlege.action-buttons`) — displays the clickable buttons on the bottom status bar.
+3. **SVG Preview** (`SimonSiefke.svg-preview`) — renders `schematic.svg` directly inside VS Code tabs instead of raw XML text.
+
+## 2. How to Open the Workspace
+1. In VS Code, click **File → Open Folder...** and select this **`DSD`** folder.
+2. Restart VS Code (or run `Developer: Reload Window` from `Ctrl + Shift + P`) so the bottom status bar buttons load from `.vscode/settings.json`.
+
+## 3. Daily Workflow (One-Click Buttons)
+Create a subfolder for each circuit inside `01_Combinational/`, `02_Sequential/`, etc. (for example, `01_Combinational/Half_Adder/half_adder.v`). Keep the design `.v` file open as your **active tab** when clicking buttons:
+
+| Button | What It Does |
+| :--- | :--- |
+| **Auto TB** | Runs `.vscode/gen_tb` on the active `.v` file to generate `tb_<module>.v` with a truth-table header, `$monitor`, `$dumpfile`, exhaustive `for` loop (up to 6 input bits) or random vectors, and auto clock/reset handling. |
+| **Simulate** | Compiles all `.v` files in the active circuit folder with `iverilog` and runs `vvp` to print the truth table in the terminal. |
+| **Waveform** | Compiles, simulates, and opens the `.vcd` waveform in **GTKWave**. |
+| **Schematic** | Synthesizes the active `.v` file with **Yosys**, converts it to standard gate symbols using **`netlistsvg`** on a white background, and opens `schematic.svg` in VS Code. |
+| **Lint** | Runs `verilator --lint-only --timing -Wall` on the active file to catch syntax/width warnings. |
+| **Clean** | Deletes temporary files (`/tmp/sim.out`, `/tmp/design.json`, `*.vcd`, `*_sim`, `schematic.svg`) in the active folder. |
+
+## 4. Folder Structure
+- `01_Combinational/` — Gates, Adders, Subtractors, MUX/DeMUX, Decoders, Encoders
+- `02_Sequential/` — Flip-Flops, Latches, Registers, Counters
+- `03_FSM/` — Mealy & Moore Finite State Machines
+- `04_Testbenches/` — Standalone custom testbenches
+- `05_Datapath/` — ALUs and datapath units
+- `06_Protocols/` — UART, SPI, I2C, etc.
+- `07_FPGA/` — Synthesis/board experiments
+- `08_TermProjects/` — Course mini-projects
+
+## 5. Notes
+- Always click a `.v` tab inside a circuit folder before hitting **Simulate**, **Waveform**, or **Schematic** (running them while inside `.vscode/` will report `*.v: No such file or directory`).
+- If you ever modify `.vscode/gen_tb.c`, recompile it once with:
+  ```bash
+  gcc -O2 .vscode/gen_tb.c -o .vscode/gen_tb
+  ```
+EOF
+
+echo ""
+echo "========================================"
+echo "  Setup Complete!"
+echo "  Workspace: $DSD_DIR"
+echo "  Next: Open '$DSD_DIR' in VS Code and"
+echo "  install the recommended extensions."
+echo "========================================"

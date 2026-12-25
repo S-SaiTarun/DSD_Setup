@@ -1,0 +1,23 @@
+# Generated DSD workspace (if created inside this repo)
+DSD/
+
+# Compiled binaries
+gen_tb
+gen_tb.exe
+*.out
+*_sim
+
+# Simulation & synthesis artifacts
+*.vcd
+*.fst
+*.ghw
+design.json
+schematic.svg
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~

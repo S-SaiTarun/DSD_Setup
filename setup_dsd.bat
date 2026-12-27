@@ -1,0 +1,505 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+
+echo ========================================
+echo   Lightweight DSD / Verilog Setup (CMD)
+echo ========================================
+echo.
+
+set "GEN_TB_URL=https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/gen_tb.c"
+set "SCRIPT_DIR=%~dp0"
+set "MSYS_BASH=C:\msys64\usr\bin\bash.exe"
+set "UCRT_BIN=C:\msys64\ucrt64\bin"
+set "OSS_BIN=C:\oss-cad-suite\bin"
+set "IVERILOG_BIN=C:\iverilog\bin"
+set "NODE_BIN=C:\Program Files\nodejs"
+set "NPM_BIN=%APPDATA%\npm"
+
+set "HAS_IVERILOG=0"
+set "HAS_GTKWAVE=0"
+set "HAS_NODE=0"
+set "HAS_NPM=0"
+set "HAS_NETLISTSVG=0"
+set "HAS_MSYS2=0"
+set "HAS_GCC=0"
+set "HAS_YOSYS=0"
+set "HAS_VERILATOR=0"
+set "NEED_WINGET=0"
+set "PATH_CHANGED=0"
+
+echo [1/6] Checking existing tools...
+
+where iverilog >nul 2>&1 && set "HAS_IVERILOG=1"
+if exist "%IVERILOG_BIN%\iverilog.exe" set "HAS_IVERILOG=1"
+if exist "%OSS_BIN%\iverilog.exe" set "HAS_IVERILOG=1"
+
+where gtkwave >nul 2>&1 && set "HAS_GTKWAVE=1"
+if exist "%IVERILOG_BIN%\gtkwave.exe" set "HAS_GTKWAVE=1"
+if exist "%OSS_BIN%\gtkwave.exe" set "HAS_GTKWAVE=1"
+
+where node >nul 2>&1 && set "HAS_NODE=1"
+if exist "%NODE_BIN%\node.exe" set "HAS_NODE=1"
+
+set "NPM_CMD=npm.cmd"
+where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
+if exist "%NODE_BIN%\npm.cmd" (
+    set "HAS_NPM=1"
+    set "NPM_CMD=%NODE_BIN%\npm.cmd"
+)
+
+where netlistsvg.cmd >nul 2>&1 && set "HAS_NETLISTSVG=1"
+if exist "%NPM_BIN%\netlistsvg.cmd" set "HAS_NETLISTSVG=1"
+
+if exist "%MSYS_BASH%" set "HAS_MSYS2=1"
+
+set "GCC_CMD=gcc"
+where gcc >nul 2>&1 && set "HAS_GCC=1"
+if exist "%UCRT_BIN%\gcc.exe" (
+    set "HAS_GCC=1"
+    set "GCC_CMD=%UCRT_BIN%\gcc.exe"
+)
+
+where yosys >nul 2>&1 && set "HAS_YOSYS=1"
+if exist "%UCRT_BIN%\yosys.exe" set "HAS_YOSYS=1"
+if exist "%OSS_BIN%\yosys.exe" set "HAS_YOSYS=1"
+
+where verilator >nul 2>&1 && set "HAS_VERILATOR=1"
+where verilator_bin >nul 2>&1 && set "HAS_VERILATOR=1"
+if exist "%UCRT_BIN%\verilator" set "HAS_VERILATOR=1"
+if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
+if exist "%OSS_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
+
+echo       iverilog   : !HAS_IVERILOG!
+echo       gtkwave    : !HAS_GTKWAVE!
+echo       node       : !HAS_NODE!
+echo       npm.cmd    : !HAS_NPM!
+echo       netlistsvg : !HAS_NETLISTSVG!
+echo       msys2      : !HAS_MSYS2!
+echo       gcc        : !HAS_GCC!
+echo       yosys      : !HAS_YOSYS!
+echo       verilator  : !HAS_VERILATOR!
+echo.
+
+if "!HAS_IVERILOG!"=="0" set "NEED_WINGET=1"
+if "!HAS_GTKWAVE!"=="0" set "NEED_WINGET=1"
+if "!HAS_NODE!"=="0" set "NEED_WINGET=1"
+if "!HAS_NPM!"=="0" set "NEED_WINGET=1"
+if "!HAS_MSYS2!"=="0" (
+    if "!HAS_GCC!"=="0" set "NEED_WINGET=1"
+    if "!HAS_YOSYS!"=="0" set "NEED_WINGET=1"
+    if "!HAS_VERILATOR!"=="0" set "NEED_WINGET=1"
+)
+
+if "!NEED_WINGET!"=="1" (
+    where winget >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: winget is not available. Update "App Installer" from the Microsoft Store first.
+        pause
+        exit /b 1
+    )
+)
+
+echo [2/6] Installing only missing packages...
+
+if "!HAS_IVERILOG!"=="0" (
+    echo       Installing Icarus Verilog ^(includes GTKWave^)...
+    winget install -e --id Bleyer.IcarusVerilog --accept-package-agreements --accept-source-agreements
+    set "HAS_IVERILOG=1"
+    set "HAS_GTKWAVE=1"
+) else if "!HAS_GTKWAVE!"=="0" (
+    echo       Installing Icarus Verilog ^(for GTKWave^)...
+    winget install -e --id Bleyer.IcarusVerilog --accept-package-agreements --accept-source-agreements
+    set "HAS_GTKWAVE=1"
+) else (
+    echo       Skipping Icarus Verilog / GTKWave ^(already installed^).
+)
+
+if "!HAS_NODE!"=="0" (
+    echo       Installing Node.js LTS...
+    winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
+    if exist "%NODE_BIN%\npm.cmd" set "NPM_CMD=%NODE_BIN%\npm.cmd"
+    set "HAS_NODE=1"
+    set "HAS_NPM=1"
+) else if "!HAS_NPM!"=="0" (
+    echo       Installing Node.js LTS ^(npm.cmd missing^)...
+    winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
+    if exist "%NODE_BIN%\npm.cmd" set "NPM_CMD=%NODE_BIN%\npm.cmd"
+    set "HAS_NPM=1"
+) else (
+    echo       Skipping Node.js / npm ^(already installed^).
+)
+
+set "NEED_MSYS_INSTALL=0"
+if "!HAS_GCC!"=="0" set "NEED_MSYS_INSTALL=1"
+if "!HAS_YOSYS!"=="0" set "NEED_MSYS_INSTALL=1"
+if "!HAS_VERILATOR!"=="0" set "NEED_MSYS_INSTALL=1"
+
+if "!NEED_MSYS_INSTALL!"=="1" (
+    if "!HAS_MSYS2!"=="0" (
+        echo       Installing MSYS2...
+        winget install -e --id MSYS2.MSYS2 --accept-package-agreements --accept-source-agreements
+        if exist "%MSYS_BASH%" set "HAS_MSYS2=1"
+    ) else (
+        echo       Skipping MSYS2 installer ^(already present at C:\msys64^).
+    )
+
+    set "MSYS_PKGS="
+    if "!HAS_GCC!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-gcc"
+    if "!HAS_YOSYS!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-yosys"
+    if "!HAS_VERILATOR!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-verilator"
+
+    if "!HAS_MSYS2!"=="1" (
+        echo       Installing missing MSYS2 packages:!MSYS_PKGS!
+        "%MSYS_BASH%" -lc "pacman -Sy --needed --noconfirm!MSYS_PKGS!"
+        if exist "%UCRT_BIN%\gcc.exe" (
+            set "HAS_GCC=1"
+            set "GCC_CMD=%UCRT_BIN%\gcc.exe"
+        )
+        if exist "%UCRT_BIN%\yosys.exe" set "HAS_YOSYS=1"
+        if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
+    ) else (
+        echo WARNING: MSYS2 not found at C:\msys64. Install gcc, yosys, and verilator manually if needed.
+    )
+) else (
+    echo       Skipping MSYS2 / gcc / yosys / verilator ^(all already installed^).
+)
+
+if "!HAS_NETLISTSVG!"=="0" (
+    echo       Installing netlistsvg globally via npm.cmd...
+    call "!NPM_CMD!" install -g netlistsvg
+    if exist "%NPM_BIN%\netlistsvg.cmd" set "HAS_NETLISTSVG=1"
+) else (
+    echo       Skipping netlistsvg ^(already installed^).
+)
+
+echo.
+echo [3/6] Updating User PATH ^(no duplicates^)...
+
+set "CUR_USER_PATH="
+for /f "tokens=2,*" %%A in ('reg query "HKCU\Environment" /v Path 2^>nul ^| findstr /i /c:"Path"') do (
+    set "CUR_USER_PATH=%%B"
+)
+
+for %%D in ("%IVERILOG_BIN%" "%NODE_BIN%" "%NPM_BIN%" "%UCRT_BIN%" "%OSS_BIN%") do (
+    if exist "%%~D" (
+        call :add_user_path "%%~D"
+    )
+)
+
+if "!PATH_CHANGED!"=="1" (
+    reg add "HKCU\Environment" /v Path /t REG_EXPAND_SZ /d "!CUR_USER_PATH!" /f >nul
+    echo       User PATH updated.
+) else (
+    echo       User PATH already contains all detected tool directories.
+)
+
+echo.
+set "DEFAULT_DIR=%USERPROFILE%"
+set "TARGET_DIR="
+set /p "TARGET_DIR=Enter parent directory where 'DSD' folder should be created [%DEFAULT_DIR%]: "
+if not defined TARGET_DIR set "TARGET_DIR=%DEFAULT_DIR%"
+set "TARGET_DIR=%TARGET_DIR:"=%"
+if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
+
+if not exist "%TARGET_DIR%" (
+    echo Directory "%TARGET_DIR%" does not exist. Creating it...
+    mkdir "%TARGET_DIR%"
+)
+
+set "DSD_DIR=%TARGET_DIR%\DSD"
+echo.
+echo [4/6] Creating workspace at: %DSD_DIR%
+
+for %%F in (
+    ".vscode"
+    "01_Combinational"
+    "02_Sequential"
+    "03_FSM"
+    "04_Testbenches"
+    "05_Datapath"
+    "06_Protocols"
+    "07_FPGA"
+    "08_TermProjects"
+) do (
+    if not exist "%DSD_DIR%\%%~F" mkdir "%DSD_DIR%\%%~F"
+)
+
+echo [5/6] Fetching and compiling .vscode\gen_tb.c...
+
+set "GEN_TB_C=%DSD_DIR%\.vscode\gen_tb.c"
+set "GEN_TB_EXE=%DSD_DIR%\.vscode\gen_tb.exe"
+
+if exist "%SCRIPT_DIR%gen_tb.c" (
+    echo       Using local gen_tb.c from %SCRIPT_DIR%
+    copy /y "%SCRIPT_DIR%gen_tb.c" "%GEN_TB_C%" >nul
+) else (
+    echo       Local gen_tb.c not found; downloading from GitHub...
+    where curl.exe >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: curl.exe not found. Place gen_tb.c beside setup_dsd.bat and re-run.
+        pause
+        exit /b 1
+    )
+    curl.exe -fsSL "%GEN_TB_URL%" -o "%GEN_TB_C%"
+    if errorlevel 1 (
+        echo ERROR: Failed to download gen_tb.c from %GEN_TB_URL%.
+        pause
+        exit /b 1
+    )
+)
+
+if "!HAS_GCC!"=="1" (
+    "%GCC_CMD%" -O2 "%GEN_TB_C%" -o "%GEN_TB_EXE%"
+    if errorlevel 1 (
+        echo WARNING: Failed to compile gen_tb.c. Verify gcc works and re-run.
+    ) else (
+        echo       Compiled %GEN_TB_EXE%
+    )
+) else (
+    echo WARNING: gcc not found. After installing MSYS2/gcc, compile with:
+    echo          gcc -O2 "%GEN_TB_C%" -o "%GEN_TB_EXE%"
+)
+
+echo [6/6] Writing VS Code configuration and README.md...
+
+(
+echo @echo off
+echo setlocal
+echo set "SRC=%%~1"
+echo set "DIR=%%~2"
+echo where yosys ^>nul 2^>^&1
+echo if errorlevel 1 ^(
+echo     echo ERROR: yosys was not found on PATH.
+echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin or C:\oss-cad-suite\bin exists, and restart VS Code.
+echo     exit /b 1
+echo ^)
+echo where netlistsvg.cmd ^>nul 2^>^&1
+echo if errorlevel 1 ^(
+echo     echo ERROR: netlistsvg.cmd was not found on PATH.
+echo     echo Re-run setup_dsd.bat and restart VS Code.
+echo     exit /b 1
+echo ^)
+echo set "SRC_FWD=%%SRC:\=/%%"
+echo set "JSON_FILE=%%TEMP%%\design.json"
+echo set "JSON_FWD=%%JSON_FILE:\=/%%"
+echo cd /d "%%DIR%%" ^|^| exit /b 1
+echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; write_json \"%%JSON_FWD%%\"" ^|^| exit /b 1
+echo call netlistsvg.cmd "%%JSON_FILE%%" -o schematic.svg ^|^| exit /b 1
+echo node -e "const fs=require^('fs'^);let s=fs.readFileSync^('schematic.svg','utf8'^);s=s.replace^(/^<svg^([^^^>]*^)^>/,'^<svg$1^>^<rect width=\"100%%%%\" height=\"100%%%%\" fill=\"white\"/^>'^);fs.writeFileSync^('schematic.svg',s^);" ^|^| exit /b 1
+echo code schematic.svg
+) > "%DSD_DIR%\.vscode\schematic.bat"
+
+(
+echo {
+echo   "terminal.integrated.defaultProfile.windows": "Command Prompt",
+echo   "verilog.linting.linter": "verilator",
+echo   "verilog.linting.enabled": true,
+echo   "verilog.linting.verilator.arguments": "--timing",
+echo   "actionButtons": {
+echo     "defaultColor": "#ffffff",
+echo     "loadNpmCommands": false,
+echo     "commands": [
+echo       {
+echo         "name": "$^(play^) Simulate",
+echo         "color": "#4ec9b0",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c \"cd /d \\\"${fileDirname}\\\" ^&^& iverilog -o \\\"%%TEMP%%\\sim.out\\\" *.v ^&^& vvp \\\"%%TEMP%%\\sim.out\\\"\""
+echo       },
+echo       {
+echo         "name": "$^(sparkle^) Auto TB",
+echo         "color": "#c586c0",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c call \"${workspaceFolder}\\.vscode\\gen_tb.exe\" \"${file}\""
+echo       },
+echo       {
+echo         "name": "$^(pulse^) Waveform",
+echo         "color": "#569cd6",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c \"cd /d \\\"${fileDirname}\\\" ^&^& iverilog -o \\\"%%TEMP%%\\sim.out\\\" *.v ^&^& vvp \\\"%%TEMP%%\\sim.out\\\" ^&^& for %%f in ^(*.vcd^) do start \\\"\\\" gtkwave \\\"%%f\\\"\""
+echo       },
+echo       {
+echo         "name": "$^(circuit-board^) Schematic",
+echo         "color": "#ce9178",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c call \"${workspaceFolder}\\.vscode\\schematic.bat\" \"${file}\" \"${fileDirname}\""
+echo       },
+echo       {
+echo         "name": "$^(check^) Lint",
+echo         "color": "#dcdcaa",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c verilator --lint-only --timing -Wall \"${file}\""
+echo       },
+echo       {
+echo         "name": "$^(trash^) Clean",
+echo         "color": "#f44747",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\schematic.svg\" 2^>nul"
+echo       }
+echo     ]
+echo   }
+echo }
+) > "%DSD_DIR%\.vscode\settings.json"
+
+(
+echo {
+echo   "version": "2.0.0",
+echo   "tasks": [
+echo     {
+echo       "label": "DSD: Simulate",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "cd /d \"${fileDirname}\" ^&^& iverilog -o \"%%TEMP%%\\sim.out\" *.v ^&^& vvp \"%%TEMP%%\\sim.out\""
+echo       ],
+echo       "group": "build",
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     },
+echo     {
+echo       "label": "DSD: Auto TB",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "call \"${workspaceFolder}\\.vscode\\gen_tb.exe\" \"${file}\""
+echo       ],
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     },
+echo     {
+echo       "label": "DSD: Waveform",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "cd /d \"${fileDirname}\" ^&^& iverilog -o \"%%TEMP%%\\sim.out\" *.v ^&^& vvp \"%%TEMP%%\\sim.out\" ^&^& for %%f in ^(*.vcd^) do start \"\" gtkwave \"%%f\""
+echo       ],
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     },
+echo     {
+echo       "label": "DSD: Schematic",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "call \"${workspaceFolder}\\.vscode\\schematic.bat\" \"${file}\" \"${fileDirname}\""
+echo       ],
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     },
+echo     {
+echo       "label": "DSD: Lint",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "verilator --lint-only --timing -Wall \"${file}\""
+echo       ],
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     },
+echo     {
+echo       "label": "DSD: Clean",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\schematic.svg\" 2^>nul"
+echo       ],
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     }
+echo   ]
+echo }
+) > "%DSD_DIR%\.vscode\tasks.json"
+
+(
+echo {
+echo   "recommendations": [
+echo     "mshr-h.veriloghdl",
+echo     "seunlanlege.action-buttons",
+echo     "SimonSiefke.svg-preview"
+echo   ]
+echo }
+) > "%DSD_DIR%\.vscode\extensions.json"
+
+(
+echo # Lightweight DSD / Verilog workspace ^(Windows^)
+echo.
+echo Open this folder in VS Code. The workspace defaults the integrated terminal to Command Prompt and runs all buttons and tasks via `cmd.exe /c` and `netlistsvg.cmd` ^(no PowerShell execution policy changes required^).
+echo.
+echo ## Recommended extensions
+echo 1. `mshr-h.veriloghdl` - Verilog syntax highlighting and Verilator linting
+echo 2. `seunlanlege.action-buttons` - Status bar buttons
+echo 3. `SimonSiefke.svg-preview` - Renders `schematic.svg` inside VS Code
+echo.
+echo ## Workflow
+echo Keep a `.v` file inside a circuit subfolder open as the active tab, then use the status bar buttons or `Terminal -^> Run Task...`:
+echo - **Auto TB**: runs `.vscode\gen_tb.exe` on the active `.v` file
+echo - **Simulate**: compiles `*.v` with `iverilog` and runs `vvp`
+echo - **Waveform**: compiles, simulates, and opens `.vcd` in GTKWave
+echo - **Schematic**: checks `yosys`, synthesizes to JSON, renders `schematic.svg` via `netlistsvg.cmd`, adds a white background, and opens it in VS Code
+echo - **Lint**: runs `verilator --lint-only --timing -Wall`
+echo - **Clean**: deletes temporary simulation and schematic files in the active folder
+echo.
+echo ## Recompile `gen_tb.c`
+echo ```bat
+echo gcc -O2 .vscode\gen_tb.c -o .vscode\gen_tb.exe
+echo ```
+) > "%DSD_DIR%\README.md"
+
+echo.
+echo ========================================
+echo   Setup Complete
+echo ========================================
+echo Workspace : %DSD_DIR%
+echo Terminal  : Command Prompt ^(workspace default^)
+if "!PATH_CHANGED!"=="1" (
+    echo PATH      : Updated. Restart VS Code once so it picks up the new PATH entries.
+) else (
+    echo PATH      : Already configured ^(no changes made^).
+)
+echo Next      : Open "%DSD_DIR%" in VS Code and install recommended extensions.
+echo ========================================
+echo.
+exit /b 0
+
+:add_user_path
+set "ENTRY=%~1"
+if not defined CUR_USER_PATH (
+    set "CUR_USER_PATH=!ENTRY!"
+    set "PATH=!PATH!;!ENTRY!"
+    set "PATH_CHANGED=1"
+    echo       + Added to User PATH: !ENTRY!
+    goto :eof
+)
+echo ;!CUR_USER_PATH!; | findstr /i /c:";!ENTRY!;" >nul
+if errorlevel 1 (
+    set "CUR_USER_PATH=!CUR_USER_PATH!;!ENTRY!"
+    set "PATH=!PATH!;!ENTRY!"
+    set "PATH_CHANGED=1"
+    echo       + Added to User PATH: !ENTRY!
+) else (
+    echo       = Already in User PATH: !ENTRY!
+)
+goto :eof

@@ -14,7 +14,7 @@ Digital System Design (DSD) workspace for Linux and Windows (~73 MB total vs 35�
 </div>
 
 > [!NOTE]
-> The MIT license covers only the setup scripts (`setup_dsd.sh`, `setup_dsd.ps1`), configuration files, and `gen_tb.c` in this repository. All installed tools (Icarus Verilog, GTKWave, Yosys, Verilator, GCC, Node.js/`netlistsvg`) remain under their own respective licenses.
+> The MIT license covers only the setup scripts (`setup_dsd.sh`, `setup_dsd.bat`), configuration files, and `gen_tb.c` in this repository. All installed tools (Icarus Verilog, GTKWave, Yosys, Verilator, GCC, Node.js/`netlistsvg`) remain under their own respective licenses.
 
 ## What gets installed
 
@@ -35,18 +35,21 @@ Digital System Design (DSD) workspace for Linux and Windows (~73 MB total vs 35�
 chmod +x setup_dsd.sh && ./setup_dsd.sh
 ```
 
-### Windows 10 / 11 (PowerShell)
+### Windows 10 / 11 (Command Prompt)
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\setup_dsd.ps1
+Double-click `setup_dsd.bat`, or run it from Command Prompt:
+
+```bat
+setup_dsd.bat
 ```
 
 > [!IMPORTANT]
 > Both scripts perform the same steps:
-> 1. Install `iverilog`, `gtkwave`, `yosys`, `verilator`, `gcc`, `npm`, `curl` (Linux), and `netlistsvg`.
-> 2. Prompt for a parent directory and create `DSD/` with the lab subfolders.
-> 3. Copy `gen_tb.c` from the script directory if present, or fetch it from `https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/gen_tb.c` otherwise, then compile it with `gcc -O2` (Verilog-2001 compatible, handles active-low and active-high resets).
-> 4. Write `.vscode/settings.json` (status bar buttons and Verilator linting) and `.vscode/extensions.json`.
+> 1. Detect already installed tools first (`iverilog`, `gtkwave`, `yosys`, `verilator`, `gcc`, `node`/`npm`, `netlistsvg`, and MSYS2/MinGW) and install only what is missing (`pacman -Sy --needed` on Windows).
+> 2. On Windows, add missing tool bin folders to User `PATH` once (without duplicates) and leave PowerShell execution policy unchanged.
+> 3. Prompt for a parent directory and create `DSD/` with the lab subfolders.
+> 4. Copy `gen_tb.c` from the script directory if present, or fetch it from `https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/gen_tb.c` otherwise, then compile it with `gcc -O2` (Verilog-2001 compatible, handles active-low and active-high resets).
+> 5. Write `.vscode/settings.json`, `.vscode/extensions.json`, and on Windows `.vscode/tasks.json` plus `.vscode/schematic.bat` (workspace terminal defaults to Command Prompt, buttons and tasks run via `cmd.exe /c` and `netlistsvg.cmd`).
 
 ## VS Code extensions
 
@@ -57,9 +60,9 @@ Linux:
 code --install-extension mshr-h.veriloghdl && code --install-extension seunlanlege.action-buttons && code --install-extension SimonSiefke.svg-preview
 ```
 
-Windows (PowerShell):
-```powershell
-code --install-extension mshr-h.veriloghdl; code --install-extension seunlanlege.action-buttons; code --install-extension SimonSiefke.svg-preview
+Windows (Command Prompt):
+```bat
+code --install-extension mshr-h.veriloghdl && code --install-extension seunlanlege.action-buttons && code --install-extension SimonSiefke.svg-preview
 ```
 
 ### Manual install (`Ctrl + Shift + X`)
@@ -92,7 +95,7 @@ Create a subfolder per circuit under `01_Combinational/`, `02_Sequential/`, etc.
 | ![Auto TB](https://img.shields.io/badge/Auto_TB-c586c0?style=flat-square) | Runs `gen_tb` on the active `.v` file to generate `tb_<module>.v` with a truth-table header, `$monitor`, `$dumpfile`, exhaustive `for` loop (up to 6 input bits) or random vectors, and clock/reset logic (`rst` and `rst_n`). |
 | ![Simulate](https://img.shields.io/badge/Simulate-4ec9b0?style=flat-square) | Compiles all `.v` files in the active circuit folder with `iverilog` and runs `vvp` to print the truth table. |
 | ![Waveform](https://img.shields.io/badge/Waveform-569cd6?style=flat-square) | Compiles, simulates, and opens the `.vcd` file in GTKWave. |
-| ![Schematic](https://img.shields.io/badge/Schematic-ce9178?style=flat-square) | Synthesizes the active `.v` file with Yosys, converts the netlist with `netlistsvg` on a white background, and opens `schematic.svg`. |
+| ![Schematic](https://img.shields.io/badge/Schematic-ce9178?style=flat-square) | Checks `yosys` on `PATH`, synthesizes the active `.v` file with Yosys, converts the netlist with `netlistsvg` (`netlistsvg.cmd` on Windows) on a white background, and opens `schematic.svg`. |
 | ![Lint](https://img.shields.io/badge/Lint-dcdcaa?style=flat-square) | Runs `verilator --lint-only --timing -Wall` on the active file. |
 | ![Clean](https://img.shields.io/badge/Clean-f44747?style=flat-square) | Removes temporary files (`sim.out`, `design.json`, `*.vcd`, `*_sim`, `schematic.svg`) in the active folder. |
 
@@ -104,7 +107,9 @@ DSD/
 │   ├── extensions.json  # Recommended VS Code extensions
 │   ├── gen_tb.c         # C testbench generator source
 │   ├── gen_tb(.exe)     # Compiled binary
-│   └── settings.json    # Action Buttons and Verilator config
+│   ├── schematic.bat    # Windows schematic helper (checks yosys, calls netlistsvg.cmd)
+│   ├── settings.json    # Action Buttons, Verilator, and Windows CMD default profile
+│   └── tasks.json       # Windows cmd.exe tasks mirroring the status bar buttons
 ├── 01_Combinational/    # Gates, adders, subtractors, MUX/DeMUX, decoders, encoders
 ├── 02_Sequential/       # Flip-flops, latches, registers, counters
 ├── 03_FSM/              # Mealy and Moore finite state machines
@@ -128,8 +133,8 @@ Linux:
 gcc -O2 .vscode/gen_tb.c -o .vscode/gen_tb
 ```
 
-Windows (PowerShell):
-```powershell
+Windows (Command Prompt):
+```bat
 gcc -O2 .vscode\gen_tb.c -o .vscode\gen_tb.exe
 ```
 
@@ -146,6 +151,10 @@ C:\iverilog\bin
 
 ```text
 C:\msys64\ucrt64\bin
+```
+
+```text
+C:\oss-cad-suite\bin
 ```
 
 </details>

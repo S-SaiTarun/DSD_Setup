@@ -80,11 +80,11 @@ echo       yosys      : !HAS_YOSYS!
 echo       verilator  : !HAS_VERILATOR!
 echo.
 
-if "!HAS_IVERILOG!"=="0" set "NEED_WINGET=1"
-if "!HAS_GTKWAVE!"=="0" set "NEED_WINGET=1"
 if "!HAS_NODE!"=="0" set "NEED_WINGET=1"
 if "!HAS_NPM!"=="0" set "NEED_WINGET=1"
 if "!HAS_MSYS2!"=="0" (
+    if "!HAS_IVERILOG!"=="0" set "NEED_WINGET=1"
+    if "!HAS_GTKWAVE!"=="0" set "NEED_WINGET=1"
     if "!HAS_GCC!"=="0" set "NEED_WINGET=1"
     if "!HAS_YOSYS!"=="0" set "NEED_WINGET=1"
     if "!HAS_VERILATOR!"=="0" set "NEED_WINGET=1"
@@ -101,35 +101,39 @@ if "!NEED_WINGET!"=="1" (
 
 echo [2/6] Installing only missing packages...
 
-if "!HAS_IVERILOG!"=="0" (
-    echo       Installing Icarus Verilog ^(includes GTKWave^)...
-    winget install -e --id Bleyer.IcarusVerilog --accept-package-agreements --accept-source-agreements
-    set "HAS_IVERILOG=1"
-    set "HAS_GTKWAVE=1"
-) else if "!HAS_GTKWAVE!"=="0" (
-    echo       Installing Icarus Verilog ^(for GTKWave^)...
-    winget install -e --id Bleyer.IcarusVerilog --accept-package-agreements --accept-source-agreements
-    set "HAS_GTKWAVE=1"
-) else (
-    echo       Skipping Icarus Verilog / GTKWave ^(already installed^).
-)
-
 if "!HAS_NODE!"=="0" (
     echo       Installing Node.js LTS...
     winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
-    if exist "%NODE_BIN%\npm.cmd" set "NPM_CMD=%NODE_BIN%\npm.cmd"
-    set "HAS_NODE=1"
-    set "HAS_NPM=1"
+    if errorlevel 1 (
+        echo WARNING: winget failed to install Node.js LTS.
+    ) else (
+        where node >nul 2>&1 && set "HAS_NODE=1"
+        if exist "%NODE_BIN%\node.exe" set "HAS_NODE=1"
+        where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
+        if exist "%NODE_BIN%\npm.cmd" (
+            set "HAS_NPM=1"
+            set "NPM_CMD=%NODE_BIN%\npm.cmd"
+        )
+    )
 ) else if "!HAS_NPM!"=="0" (
     echo       Installing Node.js LTS ^(npm.cmd missing^)...
     winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
-    if exist "%NODE_BIN%\npm.cmd" set "NPM_CMD=%NODE_BIN%\npm.cmd"
-    set "HAS_NPM=1"
+    if errorlevel 1 (
+        echo WARNING: winget failed to install Node.js LTS.
+    ) else (
+        where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
+        if exist "%NODE_BIN%\npm.cmd" (
+            set "HAS_NPM=1"
+            set "NPM_CMD=%NODE_BIN%\npm.cmd"
+        )
+    )
 ) else (
     echo       Skipping Node.js / npm ^(already installed^).
 )
 
 set "NEED_MSYS_INSTALL=0"
+if "!HAS_IVERILOG!"=="0" set "NEED_MSYS_INSTALL=1"
+if "!HAS_GTKWAVE!"=="0" set "NEED_MSYS_INSTALL=1"
 if "!HAS_GCC!"=="0" set "NEED_MSYS_INSTALL=1"
 if "!HAS_YOSYS!"=="0" set "NEED_MSYS_INSTALL=1"
 if "!HAS_VERILATOR!"=="0" set "NEED_MSYS_INSTALL=1"
@@ -138,12 +142,18 @@ if "!NEED_MSYS_INSTALL!"=="1" (
     if "!HAS_MSYS2!"=="0" (
         echo       Installing MSYS2...
         winget install -e --id MSYS2.MSYS2 --accept-package-agreements --accept-source-agreements
-        if exist "%MSYS_BASH%" set "HAS_MSYS2=1"
+        if errorlevel 1 (
+            echo WARNING: winget failed to install MSYS2.
+        ) else if exist "%MSYS_BASH%" (
+            set "HAS_MSYS2=1"
+        )
     ) else (
         echo       Skipping MSYS2 installer ^(already present at C:\msys64^).
     )
 
     set "MSYS_PKGS="
+    if "!HAS_IVERILOG!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-iverilog"
+    if "!HAS_GTKWAVE!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-gtkwave"
     if "!HAS_GCC!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-gcc"
     if "!HAS_YOSYS!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-yosys"
     if "!HAS_VERILATOR!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-verilator"
@@ -151,23 +161,44 @@ if "!NEED_MSYS_INSTALL!"=="1" (
     if "!HAS_MSYS2!"=="1" (
         echo       Installing missing MSYS2 packages:!MSYS_PKGS!
         "%MSYS_BASH%" -lc "pacman -Sy --needed --noconfirm!MSYS_PKGS!"
+        if errorlevel 1 (
+            echo WARNING: MSYS2 pacman reported an error while installing packages.
+        )
+        where iverilog >nul 2>&1 && set "HAS_IVERILOG=1"
+        if exist "%UCRT_BIN%\iverilog.exe" set "HAS_IVERILOG=1"
+        where gtkwave >nul 2>&1 && set "HAS_GTKWAVE=1"
+        if exist "%UCRT_BIN%\gtkwave.exe" set "HAS_GTKWAVE=1"
+        where gcc >nul 2>&1 && set "HAS_GCC=1"
         if exist "%UCRT_BIN%\gcc.exe" (
             set "HAS_GCC=1"
             set "GCC_CMD=%UCRT_BIN%\gcc.exe"
         )
+        where yosys >nul 2>&1 && set "HAS_YOSYS=1"
         if exist "%UCRT_BIN%\yosys.exe" set "HAS_YOSYS=1"
+        where verilator >nul 2>&1 && set "HAS_VERILATOR=1"
+        where verilator_bin >nul 2>&1 && set "HAS_VERILATOR=1"
+        if exist "%UCRT_BIN%\verilator" set "HAS_VERILATOR=1"
         if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
     ) else (
-        echo WARNING: MSYS2 not found at C:\msys64. Install gcc, yosys, and verilator manually if needed.
+        echo WARNING: MSYS2 not found at C:\msys64. Install iverilog, gtkwave, gcc, yosys, and verilator manually if needed.
     )
 ) else (
-    echo       Skipping MSYS2 / gcc / yosys / verilator ^(all already installed^).
+    echo       Skipping MSYS2 / iverilog / gtkwave / gcc / yosys / verilator ^(all already installed^).
 )
 
 if "!HAS_NETLISTSVG!"=="0" (
-    echo       Installing netlistsvg globally via npm.cmd...
-    call "!NPM_CMD!" install -g netlistsvg
-    if exist "%NPM_BIN%\netlistsvg.cmd" set "HAS_NETLISTSVG=1"
+    if "!HAS_NPM!"=="1" (
+        echo       Installing netlistsvg globally via npm.cmd...
+        call "!NPM_CMD!" install -g netlistsvg
+        if errorlevel 1 (
+            echo WARNING: npm failed to install netlistsvg.
+        ) else (
+            where netlistsvg.cmd >nul 2>&1 && set "HAS_NETLISTSVG=1"
+            if exist "%NPM_BIN%\netlistsvg.cmd" set "HAS_NETLISTSVG=1"
+        )
+    ) else (
+        echo WARNING: Skipping netlistsvg because npm.cmd is not available yet.
+    )
 ) else (
     echo       Skipping netlistsvg ^(already installed^).
 )
@@ -270,7 +301,7 @@ echo set "DIR=%%~2"
 echo where yosys ^>nul 2^>^&1
 echo if errorlevel 1 ^(
 echo     echo ERROR: yosys was not found on PATH.
-echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin or C:\oss-cad-suite\bin exists, and restart VS Code.
+echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin\yosys.exe exists, and open a new terminal / restart VS Code.
 echo     exit /b 1
 echo ^)
 echo where netlistsvg.cmd ^>nul 2^>^&1
@@ -475,7 +506,8 @@ echo ========================================
 echo Workspace : %DSD_DIR%
 echo Terminal  : Command Prompt ^(workspace default^)
 if "!PATH_CHANGED!"=="1" (
-    echo PATH      : Updated. Restart VS Code once so it picks up the new PATH entries.
+    echo PATH      : Updated. Open a new Command Prompt window before running "where" to verify PATH,
+    echo             and restart VS Code once so it picks up the new PATH entries.
 ) else (
     echo PATH      : Already configured ^(no changes made^).
 )

@@ -55,17 +55,21 @@ if [ ! -d "$TARGET_DIR" ]; then
 fi
 
 DSD_DIR="${TARGET_DIR%/}/DSD"
-echo "[3/5] Creating workspace at: $DSD_DIR"
-
-mkdir -p "$DSD_DIR/.vscode" \
-         "$DSD_DIR/01_Combinational" \
-         "$DSD_DIR/02_Sequential" \
-         "$DSD_DIR/03_FSM" \
-         "$DSD_DIR/04_Testbenches" \
-         "$DSD_DIR/05_Datapath" \
-         "$DSD_DIR/06_Protocols" \
-         "$DSD_DIR/07_FPGA" \
-         "$DSD_DIR/08_TermProjects"
+if [ -d "$DSD_DIR" ]; then
+    echo "[3/5] DSD folder already exists at $DSD_DIR; skipping folder creation."
+    mkdir -p "$DSD_DIR/.vscode"
+else
+    echo "[3/5] Creating workspace at: $DSD_DIR"
+    mkdir -p "$DSD_DIR/.vscode" \
+             "$DSD_DIR/01_Combinational" \
+             "$DSD_DIR/02_Sequential" \
+             "$DSD_DIR/03_FSM" \
+             "$DSD_DIR/04_Testbenches" \
+             "$DSD_DIR/05_Datapath" \
+             "$DSD_DIR/06_Protocols" \
+             "$DSD_DIR/07_FPGA" \
+             "$DSD_DIR/08_TermProjects"
+fi
 
 # 4. Copy or download gen_tb.c and convert_tb.c, then compile
 echo "[4/5] Fetching and compiling .vscode/gen_tb.c and .vscode/convert_tb.c..."

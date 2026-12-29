@@ -7,6 +7,7 @@ echo ========================================
 echo.
 
 set "GEN_TB_URL=https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/gen_tb.c"
+set "CONVERT_TB_URL=https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/convert_tb.c"
 set "SCRIPT_DIR=%~dp0"
 set "MSYS_BASH=C:\msys64\usr\bin\bash.exe"
 set "UCRT_BIN=C:\msys64\ucrt64\bin"
@@ -239,23 +240,27 @@ if not exist "%TARGET_DIR%" (
 
 set "DSD_DIR=%TARGET_DIR%\DSD"
 echo.
-echo [4/6] Creating workspace at: %DSD_DIR%
-
-for %%F in (
-    ".vscode"
-    "01_Combinational"
-    "02_Sequential"
-    "03_FSM"
-    "04_Testbenches"
-    "05_Datapath"
-    "06_Protocols"
-    "07_FPGA"
-    "08_TermProjects"
-) do (
-    if not exist "%DSD_DIR%\%%~F" mkdir "%DSD_DIR%\%%~F"
+if exist "%DSD_DIR%" (
+    echo [4/6] DSD folder already exists at %DSD_DIR%; skipping folder creation.
+    if not exist "%DSD_DIR%\.vscode" mkdir "%DSD_DIR%\.vscode"
+) else (
+    echo [4/6] Creating workspace at: %DSD_DIR%
+    for %%F in (
+        ".vscode"
+        "01_Combinational"
+        "02_Sequential"
+        "03_FSM"
+        "04_Testbenches"
+        "05_Datapath"
+        "06_Protocols"
+        "07_FPGA"
+        "08_TermProjects"
+    ) do (
+        if not exist "%DSD_DIR%\%%~F" mkdir "%DSD_DIR%\%%~F"
+    )
 )
 
-echo [5/6] Fetching and compiling .vscode\gen_tb.c...
+echo [5/6] Fetching and compiling .vscode\gen_tb.c and .vscode\convert_tb.c...
 
 set "GEN_TB_C=%DSD_DIR%\.vscode\gen_tb.c"
 set "GEN_TB_EXE=%DSD_DIR%\.vscode\gen_tb.exe"
@@ -279,6 +284,28 @@ if exist "%SCRIPT_DIR%gen_tb.c" (
     )
 )
 
+set "CONVERT_TB_C=%DSD_DIR%\.vscode\convert_tb.c"
+set "CONVERT_TB_EXE=%DSD_DIR%\.vscode\convert_tb.exe"
+
+if exist "%SCRIPT_DIR%convert_tb.c" (
+    echo       Using local convert_tb.c from %SCRIPT_DIR%
+    copy /y "%SCRIPT_DIR%convert_tb.c" "%CONVERT_TB_C%" >nul
+) else (
+    echo       Local convert_tb.c not found; downloading from GitHub...
+    where curl.exe >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: curl.exe not found. Place convert_tb.c beside setup_dsd.bat and re-run.
+        pause
+        exit /b 1
+    )
+    curl.exe -fsSL "%CONVERT_TB_URL%" -o "%CONVERT_TB_C%"
+    if errorlevel 1 (
+        echo ERROR: Failed to download convert_tb.c from %CONVERT_TB_URL%.
+        pause
+        exit /b 1
+    )
+)
+
 if "!HAS_GCC!"=="1" (
     "%GCC_CMD%" -O2 "%GEN_TB_C%" -o "%GEN_TB_EXE%"
     if errorlevel 1 (
@@ -286,9 +313,16 @@ if "!HAS_GCC!"=="1" (
     ) else (
         echo       Compiled %GEN_TB_EXE%
     )
+    "%GCC_CMD%" -O2 "%CONVERT_TB_C%" -o "%CONVERT_TB_EXE%"
+    if errorlevel 1 (
+        echo WARNING: Failed to compile convert_tb.c. Verify gcc works and re-run.
+    ) else (
+        echo       Compiled %CONVERT_TB_EXE%
+    )
 ) else (
     echo WARNING: gcc not found. After installing MSYS2/gcc, compile with:
     echo          gcc -O2 "%GEN_TB_C%" -o "%GEN_TB_EXE%"
+    echo          gcc -O2 "%CONVERT_TB_C%" -o "%CONVERT_TB_EXE%"
 )
 
 echo [6/6] Writing VS Code configuration and README.md...
@@ -341,6 +375,12 @@ echo         "name": "$^(sparkle^) Auto TB",
 echo         "color": "#c586c0",
 echo         "singleInstance": true,
 echo         "command": "cmd.exe /c call \"${workspaceFolder}\\.vscode\\gen_tb.exe\" \"${file}\""
+echo       },
+echo       {
+echo         "name": "$^(arrow-swap^) Convert TB",
+echo         "color": "#9cdcfe",
+echo         "singleInstance": true,
+echo         "command": "cmd.exe /c call \"${workspaceFolder}\\.vscode\\convert_tb.exe\" \"${file}\""
 echo       },
 echo       {
 echo         "name": "$^(pulse^) Waveform",
@@ -398,6 +438,20 @@ echo       "args": [
 echo         "/d",
 echo         "/c",
 echo         "call \"${workspaceFolder}\\.vscode\\gen_tb.exe\" \"${file}\""
+echo       ],
+echo       "presentation": {
+echo         "reveal": "always",
+echo         "panel": "shared"
+echo       }
+echo     },
+echo     {
+echo       "label": "DSD: Convert TB",
+echo       "type": "process",
+echo       "command": "cmd.exe",
+echo       "args": [
+echo         "/d",
+echo         "/c",
+echo         "call \"${workspaceFolder}\\.vscode\\convert_tb.exe\" \"${file}\""
 echo       ],
 echo       "presentation": {
 echo         "reveal": "always",
@@ -487,6 +541,7 @@ echo.
 echo ## Workflow
 echo Keep a `.v` file inside a circuit subfolder open as the active tab, then use the status bar buttons or `Terminal -^> Run Task...`:
 echo - **Auto TB**: runs `.vscode\gen_tb.exe` on the active `.v` file
+echo - **Convert TB**: runs `.vscode\convert_tb.exe` on a Vivado-style testbench to write `<name>_iverilog.v`
 echo - **Simulate**: compiles `*.v` with `iverilog` and runs `vvp`
 echo - **Waveform**: compiles, simulates, and opens `.vcd` in GTKWave
 echo - **Schematic**: checks `yosys`, synthesizes to JSON, renders `schematic.svg` via `netlistsvg.cmd`, adds a white background, and opens it in VS Code

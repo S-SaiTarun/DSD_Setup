@@ -6,18 +6,39 @@ echo "  Lightweight DSD / Verilog Setup Tool  "
 echo "========================================"
 echo ""
 
-# 1. Install system packages (Debian / Ubuntu / Linux Mint)
-echo "[1/5] Installing toolchain packages (iverilog, gtkwave, yosys, verilator, gcc, npm)..."
-sudo apt update
-sudo apt install -y iverilog gtkwave yosys verilator gcc npm curl
+# 1. Install only missing system packages (Debian / Ubuntu / Linux Mint)
+echo "[1/5] Checking toolchain packages..."
+MISSING_PKGS=()
+command -v iverilog  >/dev/null 2>&1 || MISSING_PKGS+=(iverilog)
+command -v gtkwave   >/dev/null 2>&1 || MISSING_PKGS+=(gtkwave)
+command -v yosys     >/dev/null 2>&1 || MISSING_PKGS+=(yosys)
+command -v verilator >/dev/null 2>&1 || MISSING_PKGS+=(verilator)
+command -v gcc       >/dev/null 2>&1 || MISSING_PKGS+=(gcc)
+command -v curl      >/dev/null 2>&1 || MISSING_PKGS+=(curl)
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+    MISSING_PKGS+=(npm)
+fi
 
-# 2. Install netlistsvg globally via npm
-echo "[2/5] Installing netlistsvg via npm..."
-if npm install -g netlistsvg 2>/dev/null; then
-    echo "      netlistsvg installed."
+if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
+    echo "      Installing missing packages: ${MISSING_PKGS[*]}"
+    sudo apt update
+    sudo apt install -y "${MISSING_PKGS[@]}"
 else
-    echo "      Retrying with sudo..."
-    sudo npm install -g netlistsvg
+    echo "      All apt packages already installed; skipping apt."
+fi
+
+# 2. Install netlistsvg globally via npm if missing
+echo "[2/5] Checking netlistsvg..."
+if command -v netlistsvg >/dev/null 2>&1; then
+    echo "      netlistsvg already installed; skipping."
+else
+    echo "      Installing netlistsvg via npm..."
+    if npm install -g netlistsvg 2>/dev/null; then
+        echo "      netlistsvg installed."
+    else
+        echo "      Retrying with sudo..."
+        sudo npm install -g netlistsvg
+    fi
 fi
 
 # 3. Prompt user for base directory to create DSD folder
@@ -46,10 +67,12 @@ mkdir -p "$DSD_DIR/.vscode" \
          "$DSD_DIR/07_FPGA" \
          "$DSD_DIR/08_TermProjects"
 
-# 4. Copy or download gen_tb.c, then compile
-echo "[4/5] Fetching and compiling .vscode/gen_tb.c..."
+# 4. Copy or download gen_tb.c and convert_tb.c, then compile
+echo "[4/5] Fetching and compiling .vscode/gen_tb.c and .vscode/convert_tb.c..."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GEN_TB_URL="https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/gen_tb.c"
+CONVERT_TB_URL="https://raw.githubusercontent.com/S-SaiTarun/DSD_Setup/main/convert_tb.c"
+
 if [ -f "$SCRIPT_DIR/gen_tb.c" ]; then
     echo "      Using local gen_tb.c from $SCRIPT_DIR"
     cp "$SCRIPT_DIR/gen_tb.c" "$DSD_DIR/.vscode/gen_tb.c"
@@ -58,7 +81,16 @@ else
     curl -fsSL "$GEN_TB_URL" -o "$DSD_DIR/.vscode/gen_tb.c"
 fi
 
+if [ -f "$SCRIPT_DIR/convert_tb.c" ]; then
+    echo "      Using local convert_tb.c from $SCRIPT_DIR"
+    cp "$SCRIPT_DIR/convert_tb.c" "$DSD_DIR/.vscode/convert_tb.c"
+else
+    echo "      Local convert_tb.c not found; downloading from GitHub..."
+    curl -fsSL "$CONVERT_TB_URL" -o "$DSD_DIR/.vscode/convert_tb.c"
+fi
+
 gcc -O2 "$DSD_DIR/.vscode/gen_tb.c" -o "$DSD_DIR/.vscode/gen_tb"
+gcc -O2 "$DSD_DIR/.vscode/convert_tb.c" -o "$DSD_DIR/.vscode/convert_tb"
 
 # 5. Write .vscode/settings.json and README.md
 echo "[5/5] Writing .vscode/settings.json and README.md..."
@@ -82,6 +114,12 @@ cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
         "color": "#c586c0",
         "singleInstance": true,
         "command": "\"${workspaceFolder}/.vscode/gen_tb\" \"${file}\""
+      },
+      {
+        "name": "$(arrow-swap) Convert TB",
+        "color": "#9cdcfe",
+        "singleInstance": true,
+        "command": "\"${workspaceFolder}/.vscode/convert_tb\" \"${file}\""
       },
       {
         "name": "$(pulse) Waveform",
@@ -144,6 +182,7 @@ Create a subfolder for each circuit inside `01_Combinational/`, `02_Sequential/`
 | Button | What It Does |
 | :--- | :--- |
 | **Auto TB** | Runs `.vscode/gen_tb` on the active `.v` file to generate `tb_<module>.v` with a truth-table header, `$monitor`, `$dumpfile`, exhaustive `for` loop (up to 6 input bits) or random vectors, and auto clock/reset handling. |
+| **Convert TB** | Runs `.vscode/convert_tb` on a Vivado-style testbench to write `<name>_iverilog.v` with `` `timescale ``, `$dumpfile`/`$dumpvars`, `$stop;` replaced by `$finish;`, `glbl` commented out, and warnings for Xilinx primitives or SystemVerilog keywords. |
 | **Simulate** | Compiles all `.v` files in the active circuit folder with `iverilog` and runs `vvp` to print the truth table in the terminal. |
 | **Waveform** | Compiles, simulates, and opens the `.vcd` waveform in **GTKWave**. |
 | **Schematic** | Synthesizes the active `.v` file with **Yosys**, converts it to standard gate symbols using **`netlistsvg`** on a white background, and opens `schematic.svg` in VS Code. |

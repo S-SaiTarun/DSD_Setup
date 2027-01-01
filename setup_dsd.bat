@@ -427,7 +427,7 @@ echo       {
 echo         "name": "$^(trash^) Clean",
 echo         "color": "#f44747",
 echo         "singleInstance": true,
-echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
+echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.dot\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
 echo       }
 echo     ]
 echo   }
@@ -530,7 +530,7 @@ echo       "command": "cmd.exe",
 echo       "args": [
 echo         "/d",
 echo         "/c",
-echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
+echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.dot\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
 echo       ],
 echo       "presentation": {
 echo         "reveal": "always",

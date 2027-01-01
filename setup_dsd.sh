@@ -13,6 +13,7 @@ command -v iverilog  >/dev/null 2>&1 || MISSING_PKGS+=(iverilog)
 command -v gtkwave   >/dev/null 2>&1 || MISSING_PKGS+=(gtkwave)
 command -v yosys     >/dev/null 2>&1 || MISSING_PKGS+=(yosys)
 command -v verilator >/dev/null 2>&1 || MISSING_PKGS+=(verilator)
+command -v dot       >/dev/null 2>&1 || MISSING_PKGS+=(graphviz)
 command -v gcc       >/dev/null 2>&1 || MISSING_PKGS+=(gcc)
 command -v curl      >/dev/null 2>&1 || MISSING_PKGS+=(curl)
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
@@ -135,7 +136,7 @@ cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
         "name": "$(circuit-board) Schematic",
         "color": "#ce9178",
         "singleInstance": true,
-        "command": "cd \"${fileDirname}\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; write_json /tmp/design.json\" && netlistsvg /tmp/design.json -o schematic.svg && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' schematic.svg && code schematic.svg"
+        "command": "cd \"${fileDirname}\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; show -format svg -prefix \\\"${fileBasenameNoExtension}_rtl\\\"\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; write_json /tmp/design.json\" && netlistsvg /tmp/design.json -o \"${fileBasenameNoExtension}_gates.svg\" && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' \"${fileBasenameNoExtension}_gates.svg\" && code \"${fileBasenameNoExtension}_rtl.svg\" \"${fileBasenameNoExtension}_gates.svg\""
       },
       {
         "name": "$(check) Lint",
@@ -147,7 +148,7 @@ cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
         "name": "$(trash) Clean",
         "color": "#f44747",
         "singleInstance": true,
-        "command": "rm -f /tmp/sim.out /tmp/design.json \"${fileDirname}\"/*.vcd \"${fileDirname}\"/*_sim \"${fileDirname}\"/schematic.svg"
+        "command": "rm -f /tmp/sim.out /tmp/design.json \"${fileDirname}\"/*.vcd \"${fileDirname}\"/*_sim \"${fileDirname}\"/*_rtl.svg \"${fileDirname}\"/*_gates.svg"
       }
     ]
   }
@@ -189,9 +190,9 @@ Create a subfolder for each circuit inside `01_Combinational/`, `02_Sequential/`
 | **Convert TB** | Runs `.vscode/convert_tb` on a Vivado-style testbench to write `<name>_iverilog.v` with `` `timescale ``, `$dumpfile`/`$dumpvars`, `$stop;` replaced by `$finish;`, `glbl` commented out, and warnings for Xilinx primitives or SystemVerilog keywords. |
 | **Simulate** | Compiles all `.v` files in the active circuit folder with `iverilog` and runs `vvp` to print the truth table in the terminal. |
 | **Waveform** | Compiles, simulates, and opens the `.vcd` waveform in **GTKWave**. |
-| **Schematic** | Synthesizes the active `.v` file with **Yosys**, converts it to standard gate symbols using **`netlistsvg`** on a white background, and opens `schematic.svg` in VS Code. |
+| **Schematic** | Runs **Yosys** to generate `<name>_rtl.svg` (structured RTL via Graphviz `dot`) and `<name>_gates.svg` (gate-level via **`netlistsvg`** on a white background), then opens both in VS Code. |
 | **Lint** | Runs `verilator --lint-only --timing -Wall` on the active file to catch syntax/width warnings. |
-| **Clean** | Deletes temporary files (`/tmp/sim.out`, `/tmp/design.json`, `*.vcd`, `*_sim`, `schematic.svg`) in the active folder. |
+| **Clean** | Deletes temporary files (`/tmp/sim.out`, `/tmp/design.json`, `*.vcd`, `*_sim`, `*_rtl.svg`, `*_gates.svg`) in the active folder. |
 
 ## 4. Folder Structure
 - `01_Combinational/` — Gates, Adders, Subtractors, MUX/DeMUX, Decoders, Encoders

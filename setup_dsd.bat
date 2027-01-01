@@ -25,6 +25,7 @@ set "HAS_MSYS2=0"
 set "HAS_GCC=0"
 set "HAS_YOSYS=0"
 set "HAS_VERILATOR=0"
+set "HAS_GRAPHVIZ=0"
 set "NEED_WINGET=0"
 set "PATH_CHANGED=0"
 
@@ -70,6 +71,10 @@ if exist "%UCRT_BIN%\verilator" set "HAS_VERILATOR=1"
 if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
 if exist "%OSS_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
 
+where dot.exe >nul 2>&1 && set "HAS_GRAPHVIZ=1"
+if exist "%UCRT_BIN%\dot.exe" set "HAS_GRAPHVIZ=1"
+if exist "%OSS_BIN%\dot.exe" set "HAS_GRAPHVIZ=1"
+
 echo       iverilog   : !HAS_IVERILOG!
 echo       gtkwave    : !HAS_GTKWAVE!
 echo       node       : !HAS_NODE!
@@ -79,6 +84,7 @@ echo       msys2      : !HAS_MSYS2!
 echo       gcc        : !HAS_GCC!
 echo       yosys      : !HAS_YOSYS!
 echo       verilator  : !HAS_VERILATOR!
+echo       graphviz   : !HAS_GRAPHVIZ!
 echo.
 
 if "!HAS_NODE!"=="0" set "NEED_WINGET=1"
@@ -89,6 +95,7 @@ if "!HAS_MSYS2!"=="0" (
     if "!HAS_GCC!"=="0" set "NEED_WINGET=1"
     if "!HAS_YOSYS!"=="0" set "NEED_WINGET=1"
     if "!HAS_VERILATOR!"=="0" set "NEED_WINGET=1"
+    if "!HAS_GRAPHVIZ!"=="0" set "NEED_WINGET=1"
 )
 
 if "!NEED_WINGET!"=="1" (
@@ -138,6 +145,7 @@ if "!HAS_GTKWAVE!"=="0" set "NEED_MSYS_INSTALL=1"
 if "!HAS_GCC!"=="0" set "NEED_MSYS_INSTALL=1"
 if "!HAS_YOSYS!"=="0" set "NEED_MSYS_INSTALL=1"
 if "!HAS_VERILATOR!"=="0" set "NEED_MSYS_INSTALL=1"
+if "!HAS_GRAPHVIZ!"=="0" set "NEED_MSYS_INSTALL=1"
 
 if "!NEED_MSYS_INSTALL!"=="1" (
     if "!HAS_MSYS2!"=="0" (
@@ -158,10 +166,11 @@ if "!NEED_MSYS_INSTALL!"=="1" (
     if "!HAS_GCC!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-gcc"
     if "!HAS_YOSYS!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-yosys"
     if "!HAS_VERILATOR!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-verilator"
+    if "!HAS_GRAPHVIZ!"=="0" set "MSYS_PKGS=!MSYS_PKGS! mingw-w64-ucrt-x86_64-graphviz"
 
     if "!HAS_MSYS2!"=="1" (
         echo       Installing missing MSYS2 packages:!MSYS_PKGS!
-        "%MSYS_BASH%" -lc "pacman -Sy --needed --noconfirm!MSYS_PKGS!"
+        "%MSYS_BASH%" -lc "pacman -S --needed --noconfirm!MSYS_PKGS!"
         if errorlevel 1 (
             echo WARNING: MSYS2 pacman reported an error while installing packages.
         )
@@ -180,11 +189,13 @@ if "!NEED_MSYS_INSTALL!"=="1" (
         where verilator_bin >nul 2>&1 && set "HAS_VERILATOR=1"
         if exist "%UCRT_BIN%\verilator" set "HAS_VERILATOR=1"
         if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
+        where dot.exe >nul 2>&1 && set "HAS_GRAPHVIZ=1"
+        if exist "%UCRT_BIN%\dot.exe" set "HAS_GRAPHVIZ=1"
     ) else (
-        echo WARNING: MSYS2 not found at C:\msys64. Install iverilog, gtkwave, gcc, yosys, and verilator manually if needed.
+        echo WARNING: MSYS2 not found at C:\msys64. Install iverilog, gtkwave, gcc, yosys, verilator, and graphviz manually if needed.
     )
 ) else (
-    echo       Skipping MSYS2 / iverilog / gtkwave / gcc / yosys / verilator ^(all already installed^).
+    echo       Skipping MSYS2 / iverilog / gtkwave / gcc / yosys / verilator / graphviz ^(all already installed^).
 )
 
 if "!HAS_NETLISTSVG!"=="0" (
@@ -332,10 +343,17 @@ echo @echo off
 echo setlocal
 echo set "SRC=%%~1"
 echo set "DIR=%%~2"
+echo set "BASE=%%~3"
 echo where yosys ^>nul 2^>^&1
 echo if errorlevel 1 ^(
 echo     echo ERROR: yosys was not found on PATH.
 echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin\yosys.exe exists, and open a new terminal / restart VS Code.
+echo     exit /b 1
+echo ^)
+echo where dot.exe ^>nul 2^>^&1
+echo if errorlevel 1 ^(
+echo     echo ERROR: dot.exe ^(Graphviz^) was not found on PATH.
+echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin\dot.exe exists, and open a new terminal / restart VS Code.
 echo     exit /b 1
 echo ^)
 echo where netlistsvg.cmd ^>nul 2^>^&1
@@ -347,11 +365,14 @@ echo ^)
 echo set "SRC_FWD=%%SRC:\=/%%"
 echo set "JSON_FILE=%%TEMP%%\design.json"
 echo set "JSON_FWD=%%JSON_FILE:\=/%%"
+echo set "RTL_SVG=%%BASE%%_rtl.svg"
+echo set "GATES_SVG=%%BASE%%_gates.svg"
 echo cd /d "%%DIR%%" ^|^| exit /b 1
+echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; show -format svg -prefix \"%%BASE%%_rtl\"" ^|^| exit /b 1
 echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; write_json \"%%JSON_FWD%%\"" ^|^| exit /b 1
-echo call netlistsvg.cmd "%%JSON_FILE%%" -o schematic.svg ^|^| exit /b 1
-echo node -e "const fs=require^('fs'^);let s=fs.readFileSync^('schematic.svg','utf8'^);s=s.replace^(/^<svg^([^^^>]*^)^>/,'^<svg$1^>^<rect width=\"100%%%%\" height=\"100%%%%\" fill=\"white\"/^>'^);fs.writeFileSync^('schematic.svg',s^);" ^|^| exit /b 1
-echo code schematic.svg
+echo call netlistsvg.cmd "%%JSON_FILE%%" -o "%%GATES_SVG%%" ^|^| exit /b 1
+echo node -e "const fs=require^('fs'^);let s=fs.readFileSync^('%%GATES_SVG%%','utf8'^);s=s.replace^(/^<svg^([^^^>]*^)^>/,'^<svg$1^>^<rect width=\"100%%%%\" height=\"100%%%%\" fill=\"white\"/^>'^);fs.writeFileSync^('%%GATES_SVG%%',s^);" ^|^| exit /b 1
+echo code "%%RTL_SVG%%" "%%GATES_SVG%%"
 ) > "%DSD_DIR%\.vscode\schematic.bat"
 
 (
@@ -392,7 +413,7 @@ echo       {
 echo         "name": "$^(circuit-board^) Schematic",
 echo         "color": "#ce9178",
 echo         "singleInstance": true,
-echo         "command": "cmd.exe /c call \"${workspaceFolder}\\.vscode\\schematic.bat\" \"${file}\" \"${fileDirname}\""
+echo         "command": "cmd.exe /c call \"${workspaceFolder}\\.vscode\\schematic.bat\" \"${file}\" \"${fileDirname}\" \"${fileBasenameNoExtension}\""
 echo       },
 echo       {
 echo         "name": "$^(check^) Lint",
@@ -404,7 +425,7 @@ echo       {
 echo         "name": "$^(trash^) Clean",
 echo         "color": "#f44747",
 echo         "singleInstance": true,
-echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\schematic.svg\" 2^>nul"
+echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
 echo       }
 echo     ]
 echo   }
@@ -479,7 +500,7 @@ echo       "command": "cmd.exe",
 echo       "args": [
 echo         "/d",
 echo         "/c",
-echo         "call \"${workspaceFolder}\\.vscode\\schematic.bat\" \"${file}\" \"${fileDirname}\""
+echo         "call \"${workspaceFolder}\\.vscode\\schematic.bat\" \"${file}\" \"${fileDirname}\" \"${fileBasenameNoExtension}\""
 echo       ],
 echo       "presentation": {
 echo         "reveal": "always",
@@ -507,7 +528,7 @@ echo       "command": "cmd.exe",
 echo       "args": [
 echo         "/d",
 echo         "/c",
-echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\schematic.svg\" 2^>nul"
+echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
 echo       ],
 echo       "presentation": {
 echo         "reveal": "always",
@@ -544,7 +565,7 @@ echo - **Auto TB**: runs `.vscode\gen_tb.exe` on the active `.v` file
 echo - **Convert TB**: runs `.vscode\convert_tb.exe` on a Vivado-style testbench to write `<name>_iverilog.v`
 echo - **Simulate**: compiles `*.v` with `iverilog` and runs `vvp`
 echo - **Waveform**: compiles, simulates, and opens `.vcd` in GTKWave
-echo - **Schematic**: checks `yosys`, synthesizes to JSON, renders `schematic.svg` via `netlistsvg.cmd`, adds a white background, and opens it in VS Code
+echo - **Schematic**: checks `yosys`, `dot.exe`, and `netlistsvg.cmd`, generates `<name>_rtl.svg` (Graphviz) and `<name>_gates.svg` (`netlistsvg` on a white background), and opens both in VS Code
 echo - **Lint**: runs `verilator --lint-only --timing -Wall`
 echo - **Clean**: deletes temporary simulation and schematic files in the active folder
 echo.

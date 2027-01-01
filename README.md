@@ -97,9 +97,9 @@ Create a subfolder per circuit under `01_Combinational/`, `02_Sequential/`, etc.
 | ![Convert TB](https://img.shields.io/badge/Convert_TB-9cdcfe?style=flat-square) | Runs `convert_tb` on a Vivado-style testbench and writes `<name>_iverilog.v` (adds `` `timescale `` and `$dumpfile`/`$dumpvars` if missing, replaces `$stop;` with `$finish;`, comments out `glbl` references, and warns on Xilinx primitives or SystemVerilog keywords). |
 | ![Simulate](https://img.shields.io/badge/Simulate-4ec9b0?style=flat-square) | Compiles all `.v` files in the active circuit folder with `iverilog` and runs `vvp` to print the truth table. |
 | ![Waveform](https://img.shields.io/badge/Waveform-569cd6?style=flat-square) | Compiles, simulates, and opens the `.vcd` file in GTKWave. |
-| ![Schematic](https://img.shields.io/badge/Schematic-ce9178?style=flat-square) | Checks `yosys` on `PATH`, synthesizes the active `.v` file with Yosys, converts the netlist with `netlistsvg` (`netlistsvg.cmd` on Windows) on a white background, and opens `schematic.svg`. |
+| ![Schematic](https://img.shields.io/badge/Schematic-ce9178?style=flat-square) | Runs Yosys to generate `<name>_rtl.svg` (structured RTL via Graphviz `dot`) and `<name>_gates.svg` (gate-level via `netlistsvg` / `netlistsvg.cmd` on a white background), and opens both in VS Code. |
 | ![Lint](https://img.shields.io/badge/Lint-dcdcaa?style=flat-square) | Runs `verilator --lint-only --timing -Wall` on the active file. |
-| ![Clean](https://img.shields.io/badge/Clean-f44747?style=flat-square) | Removes temporary files (`sim.out`, `design.json`, `*.vcd`, `*_sim`, `schematic.svg`) in the active folder. |
+| ![Clean](https://img.shields.io/badge/Clean-f44747?style=flat-square) | Removes temporary files (`sim.out`, `design.json`, `*.vcd`, `*_sim`, `*_rtl.svg`, `*_gates.svg`) in the active folder. |
 
 ## Folder structure
 

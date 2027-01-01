@@ -368,7 +368,9 @@ echo set "JSON_FWD=%%JSON_FILE:\=/%%"
 echo set "RTL_SVG=%%BASE%%_rtl.svg"
 echo set "GATES_SVG=%%BASE%%_gates.svg"
 echo cd /d "%%DIR%%" ^|^| exit /b 1
-echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; show -format svg -prefix \"%%BASE%%_rtl\"" ^|^| exit /b 1
+echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; show -format dot -prefix \"%%BASE%%_rtl\"" ^|^| exit /b 1
+echo dot.exe -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9 "%%BASE%%_rtl.dot" -o "%%RTL_SVG%%" ^|^| exit /b 1
+echo del /f /q "%%BASE%%_rtl.dot" 2^>nul
 echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; write_json \"%%JSON_FWD%%\"" ^|^| exit /b 1
 echo call netlistsvg.cmd "%%JSON_FILE%%" -o "%%GATES_SVG%%" ^|^| exit /b 1
 echo node -e "const fs=require^('fs'^);let s=fs.readFileSync^('%%GATES_SVG%%','utf8'^);s=s.replace^(/^<svg^([^^^>]*^)^>/,'^<svg$1^>^<rect width=\"100%%%%\" height=\"100%%%%\" fill=\"white\"/^>'^);fs.writeFileSync^('%%GATES_SVG%%',s^);" ^|^| exit /b 1

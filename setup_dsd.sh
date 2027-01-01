@@ -136,7 +136,7 @@ cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
         "name": "$(circuit-board) Schematic",
         "color": "#ce9178",
         "singleInstance": true,
-        "command": "cd \"${fileDirname}\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; show -format svg -prefix \\\"${fileBasenameNoExtension}_rtl\\\"\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; write_json /tmp/design.json\" && netlistsvg /tmp/design.json -o \"${fileBasenameNoExtension}_gates.svg\" && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' \"${fileBasenameNoExtension}_gates.svg\" && code \"${fileBasenameNoExtension}_rtl.svg\" \"${fileBasenameNoExtension}_gates.svg\""
+        "command": "cd \"${fileDirname}\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; show -format dot -prefix \\\"${fileBasenameNoExtension}_rtl\\\"\" && dot -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9 \"${fileBasenameNoExtension}_rtl.dot\" -o \"${fileBasenameNoExtension}_rtl.svg\" && rm -f \"${fileBasenameNoExtension}_rtl.dot\" && yosys -q -p \"read_verilog \\\"${file}\\\"; proc; opt; write_json /tmp/design.json\" && netlistsvg /tmp/design.json -o \"${fileBasenameNoExtension}_gates.svg\" && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' \"${fileBasenameNoExtension}_gates.svg\" && code \"${fileBasenameNoExtension}_rtl.svg\" \"${fileBasenameNoExtension}_gates.svg\""
       },
       {
         "name": "$(check) Lint",
@@ -148,7 +148,7 @@ cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
         "name": "$(trash) Clean",
         "color": "#f44747",
         "singleInstance": true,
-        "command": "rm -f /tmp/sim.out /tmp/design.json \"${fileDirname}\"/*.vcd \"${fileDirname}\"/*_sim \"${fileDirname}\"/*_rtl.svg \"${fileDirname}\"/*_gates.svg"
+        "command": "rm -f /tmp/sim.out /tmp/design.json \"${fileDirname}\"/*.vcd \"${fileDirname}\"/*_sim \"${fileDirname}\"/*_rtl.dot \"${fileDirname}\"/*_rtl.svg \"${fileDirname}\"/*_gates.svg"
       }
     ]
   }

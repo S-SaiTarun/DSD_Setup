@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ -t 0 ]; then
+    wait_before_exit() {
+        local code=$?
+        echo
+        if [ "$code" -ne 0 ]; then
+            echo "Script exited with error code $code."
+        fi
+        read -r -p "Press Enter to close this window..." _
+    }
+    trap wait_before_exit EXIT
+fi
+
 echo "========================================"
 echo "  Lightweight DSD / Verilog Setup Tool  "
 echo "========================================"
@@ -42,20 +54,46 @@ else
     fi
 fi
 
-# 3. Prompt user for base directory to create DSD folder
+# 3. Pick parent directory for DSD folder (GUI dialog with CLI fallback)
+pick_directory() {
+    local chosen=""
+    if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        if command -v zenity >/dev/null 2>&1; then
+            chosen="$(zenity --file-selection --directory \
+                --title="Select parent folder for DSD workspace" \
+                --filename="${HOME}/" 2>/dev/null || true)"
+        elif command -v kdialog >/dev/null 2>&1; then
+            chosen="$(kdialog --getexistingdirectory "$HOME" \
+                --title "Select parent folder for DSD workspace" 2>/dev/null || true)"
+        fi
+    fi
+    printf '%s' "$chosen"
+}
+
 echo ""
 DEFAULT_DIR="$HOME"
-read -r -p "Enter parent directory where 'DSD' folder should be created [${DEFAULT_DIR}]: " TARGET_DIR
-TARGET_DIR="${TARGET_DIR:-$DEFAULT_DIR}"
-# Expand ~ if user typed it
-TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
+PARENT_DIR="$(pick_directory)"
 
-if [ ! -d "$TARGET_DIR" ]; then
-    echo "Directory '$TARGET_DIR' does not exist. Creating it..."
-    mkdir -p "$TARGET_DIR"
+if [ -z "$PARENT_DIR" ]; then
+    read -r -p "Enter parent directory where 'DSD' folder should be created [${DEFAULT_DIR}]: " PARENT_DIR
+    PARENT_DIR="${PARENT_DIR:-$DEFAULT_DIR}"
 fi
 
-DSD_DIR="${TARGET_DIR%/}/DSD"
+# Strip accidental surrounding double or single quotes
+PARENT_DIR="${PARENT_DIR%\"}"
+PARENT_DIR="${PARENT_DIR#\"}"
+PARENT_DIR="${PARENT_DIR%\'}"
+PARENT_DIR="${PARENT_DIR#\'}"
+
+# Expand ~ if user typed it
+PARENT_DIR="${PARENT_DIR/#\~/$HOME}"
+
+if [ ! -d "$PARENT_DIR" ]; then
+    echo "Directory '$PARENT_DIR' does not exist. Creating it..."
+    mkdir -p "$PARENT_DIR"
+fi
+
+DSD_DIR="${PARENT_DIR%/}/DSD"
 if [ -d "$DSD_DIR" ]; then
     echo "[3/5] DSD folder already exists at $DSD_DIR; skipping folder creation."
     mkdir -p "$DSD_DIR/.vscode"

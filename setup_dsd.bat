@@ -102,8 +102,8 @@ if "!NEED_WINGET!"=="1" (
     where winget >nul 2>&1
     if errorlevel 1 (
         echo ERROR: winget is not available. Update "App Installer" from the Microsoft Store first.
-        pause
-        exit /b 1
+        set "ERR=1"
+        goto :fail
     )
 )
 
@@ -238,18 +238,23 @@ if "!PATH_CHANGED!"=="1" (
 
 echo.
 set "DEFAULT_DIR=%USERPROFILE%"
-set "TARGET_DIR="
-set /p "TARGET_DIR=Enter parent directory where 'DSD' folder should be created [%DEFAULT_DIR%]: "
-if not defined TARGET_DIR set "TARGET_DIR=%DEFAULT_DIR%"
-set "TARGET_DIR=%TARGET_DIR:"=%"
-if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
+set "PARENT_DIR="
+echo Opening folder picker dialog...
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Sta -Command "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Select parent folder for DSD workspace'; $d.SelectedPath = '%DEFAULT_DIR%'; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }"`) do set "PARENT_DIR=%%I"
 
-if not exist "%TARGET_DIR%" (
-    echo Directory "%TARGET_DIR%" does not exist. Creating it...
-    mkdir "%TARGET_DIR%"
+if not defined PARENT_DIR (
+    set /p "PARENT_DIR=Enter parent directory where 'DSD' folder should be created [%DEFAULT_DIR%]: "
+)
+if not defined PARENT_DIR set "PARENT_DIR=%DEFAULT_DIR%"
+set "PARENT_DIR=%PARENT_DIR:"=%"
+if "%PARENT_DIR:~-1%"=="\" set "PARENT_DIR=%PARENT_DIR:~0,-1%"
+
+if not exist "%PARENT_DIR%" (
+    echo Directory "%PARENT_DIR%" does not exist. Creating it...
+    mkdir "%PARENT_DIR%"
 )
 
-set "DSD_DIR=%TARGET_DIR%\DSD"
+set "DSD_DIR=%PARENT_DIR%\DSD"
 echo.
 if exist "%DSD_DIR%" (
     echo [4/6] DSD folder already exists at %DSD_DIR%; skipping folder creation.
@@ -284,14 +289,14 @@ if exist "%SCRIPT_DIR%gen_tb.c" (
     where curl.exe >nul 2>&1
     if errorlevel 1 (
         echo ERROR: curl.exe not found. Place gen_tb.c beside setup_dsd.bat and re-run.
-        pause
-        exit /b 1
+        set "ERR=1"
+        goto :fail
     )
     curl.exe -fsSL "%GEN_TB_URL%" -o "%GEN_TB_C%"
     if errorlevel 1 (
         echo ERROR: Failed to download gen_tb.c from %GEN_TB_URL%.
-        pause
-        exit /b 1
+        set "ERR=1"
+        goto :fail
     )
 )
 
@@ -306,14 +311,14 @@ if exist "%SCRIPT_DIR%convert_tb.c" (
     where curl.exe >nul 2>&1
     if errorlevel 1 (
         echo ERROR: curl.exe not found. Place convert_tb.c beside setup_dsd.bat and re-run.
-        pause
-        exit /b 1
+        set "ERR=1"
+        goto :fail
     )
     curl.exe -fsSL "%CONVERT_TB_URL%" -o "%CONVERT_TB_C%"
     if errorlevel 1 (
         echo ERROR: Failed to download convert_tb.c from %CONVERT_TB_URL%.
-        pause
-        exit /b 1
+        set "ERR=1"
+        goto :fail
     )
 )
 
@@ -588,8 +593,17 @@ if "!PATH_CHANGED!"=="1" (
 )
 echo Next      : Open "%DSD_DIR%" in VS Code and install recommended extensions.
 echo ========================================
+set "ERR=0"
+goto :done
+
+:fail
+if not defined ERR set "ERR=1"
 echo.
-exit /b 0
+echo Script exited with error code %ERR%.
+:done
+echo.
+pause
+exit /b %ERR%
 
 :add_user_path
 set "ENTRY=%~1"

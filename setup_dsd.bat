@@ -71,7 +71,7 @@ if exist "%UCRT_BIN%\verilator" set "HAS_VERILATOR=1"
 if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
 if exist "%OSS_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
 
-where dot.exe >nul 2>&1 && set "HAS_GRAPHVIZ=1"
+where dot >nul 2>&1 && set "HAS_GRAPHVIZ=1"
 if exist "%UCRT_BIN%\dot.exe" set "HAS_GRAPHVIZ=1"
 if exist "%OSS_BIN%\dot.exe" set "HAS_GRAPHVIZ=1"
 
@@ -189,7 +189,7 @@ if "!NEED_MSYS_INSTALL!"=="1" (
         where verilator_bin >nul 2>&1 && set "HAS_VERILATOR=1"
         if exist "%UCRT_BIN%\verilator" set "HAS_VERILATOR=1"
         if exist "%UCRT_BIN%\verilator_bin.exe" set "HAS_VERILATOR=1"
-        where dot.exe >nul 2>&1 && set "HAS_GRAPHVIZ=1"
+        where dot >nul 2>&1 && set "HAS_GRAPHVIZ=1"
         if exist "%UCRT_BIN%\dot.exe" set "HAS_GRAPHVIZ=1"
     ) else (
         echo WARNING: MSYS2 not found at C:\msys64. Install iverilog, gtkwave, gcc, yosys, verilator, and graphviz manually if needed.
@@ -346,33 +346,30 @@ echo set "DIR=%%~2"
 echo set "BASE=%%~3"
 echo where yosys ^>nul 2^>^&1
 echo if errorlevel 1 ^(
-echo     echo ERROR: yosys was not found on PATH.
-echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin\yosys.exe exists, and open a new terminal / restart VS Code.
+echo     echo ERROR: yosys was not found on PATH. Verify C:\msys64\ucrt64\bin\yosys.exe exists and restart VS Code.
 echo     exit /b 1
 echo ^)
-echo where dot.exe ^>nul 2^>^&1
+echo where dot ^>nul 2^>^&1
 echo if errorlevel 1 ^(
-echo     echo ERROR: dot.exe ^(Graphviz^) was not found on PATH.
-echo     echo Re-run setup_dsd.bat, verify C:\msys64\ucrt64\bin\dot.exe exists, and open a new terminal / restart VS Code.
+echo     echo ERROR: dot ^(Graphviz^) was not found on PATH. Verify C:\msys64\ucrt64\bin\dot.exe exists and restart VS Code.
 echo     exit /b 1
 echo ^)
 echo where netlistsvg.cmd ^>nul 2^>^&1
 echo if errorlevel 1 ^(
-echo     echo ERROR: netlistsvg.cmd was not found on PATH.
-echo     echo Re-run setup_dsd.bat and restart VS Code.
+echo     echo ERROR: netlistsvg.cmd was not found on PATH. Re-run setup_dsd.bat and restart VS Code.
 echo     exit /b 1
 echo ^)
 echo set "SRC_FWD=%%SRC:\=/%%"
-echo set "JSON_FILE=%%TEMP%%\design.json"
-echo set "JSON_FWD=%%JSON_FILE:\=/%%"
+echo set "JSON_FILE=%%BASE%%.json"
 echo set "RTL_SVG=%%BASE%%_rtl.svg"
 echo set "GATES_SVG=%%BASE%%_gates.svg"
 echo cd /d "%%DIR%%" ^|^| exit /b 1
-echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; show -format dot -prefix \"%%BASE%%_rtl\"" ^|^| exit /b 1
-echo dot.exe -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9 "%%BASE%%_rtl.dot" -o "%%RTL_SVG%%" ^|^| exit /b 1
+echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; hierarchy -check -auto-top; proc; opt; show -format dot -prefix \"%%BASE%%_rtl\"" ^|^| exit /b 1
+echo dot -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9 "%%BASE%%_rtl.dot" -o "%%RTL_SVG%%" ^|^| exit /b 1
 echo del /f /q "%%BASE%%_rtl.dot" 2^>nul
-echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; proc; opt; write_json \"%%JSON_FWD%%\"" ^|^| exit /b 1
+echo yosys -q -p "read_verilog \"%%SRC_FWD%%\"; hierarchy -check -auto-top; proc; opt; techmap; opt; write_json \"%%JSON_FILE%%\"" ^|^| exit /b 1
 echo call netlistsvg.cmd "%%JSON_FILE%%" -o "%%GATES_SVG%%" ^|^| exit /b 1
+echo del /f /q "%%JSON_FILE%%" 2^>nul
 echo node -e "const fs=require^('fs'^);let s=fs.readFileSync^('%%GATES_SVG%%','utf8'^);s=s.replace^(/^<svg^([^^^>]*^)^>/,'^<svg$1^>^<rect width=\"100%%%%\" height=\"100%%%%\" fill=\"white\"/^>'^);fs.writeFileSync^('%%GATES_SVG%%',s^);" ^|^| exit /b 1
 echo code "%%RTL_SVG%%" "%%GATES_SVG%%"
 ) > "%DSD_DIR%\.vscode\schematic.bat"
@@ -427,7 +424,7 @@ echo       {
 echo         "name": "$^(trash^) Clean",
 echo         "color": "#f44747",
 echo         "singleInstance": true,
-echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.dot\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
+echo         "command": "cmd.exe /c del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.dot\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" \"${fileDirname}\\${fileBasenameNoExtension}.json\" 2^>nul"
 echo       }
 echo     ]
 echo   }
@@ -530,7 +527,7 @@ echo       "command": "cmd.exe",
 echo       "args": [
 echo         "/d",
 echo         "/c",
-echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.dot\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" 2^>nul"
+echo         "del /f /q \"%%TEMP%%\\sim.out\" \"%%TEMP%%\\design.json\" \"${fileDirname}\\*.vcd\" \"${fileDirname}\\*_rtl.dot\" \"${fileDirname}\\*_rtl.svg\" \"${fileDirname}\\*_gates.svg\" \"${fileDirname}\\${fileBasenameNoExtension}.json\" 2^>nul"
 echo       ],
 echo       "presentation": {
 echo         "reveal": "always",

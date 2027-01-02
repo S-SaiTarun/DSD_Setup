@@ -19,6 +19,27 @@ echo "========================================"
 echo ""
 
 # 1. Install only missing system packages (Debian / Ubuntu / Linux Mint)
+install_apt_pkgs() {
+    local pkgs=("$@")
+    echo "      Installing missing packages: ${pkgs[*]}"
+    if ! sudo dpkg --audit >/dev/null 2>&1; then
+        echo "      Detected interrupted package setup. Running sudo dpkg --configure -a..."
+        sudo dpkg --configure -a
+    fi
+    if ! sudo apt-get update; then
+        echo "ERROR: Failed to update package lists. Check your internet connection or close Software Manager / Synaptic / Update Manager if another apt process holds the lock."
+        exit 1
+    fi
+    if ! sudo apt-get install -y "${pkgs[@]}"; then
+        echo "      Package install failed. Attempting to fix broken dependencies with sudo apt-get install -f -y..."
+        sudo apt-get install -f -y || true
+        if ! sudo apt-get install -y "${pkgs[@]}"; then
+            echo "ERROR: Package install failed. Check your internet connection or close Software Manager / Synaptic / Update Manager if another apt process holds the lock."
+            exit 1
+        fi
+    fi
+}
+
 echo "[1/5] Checking toolchain packages..."
 MISSING_PKGS=()
 command -v iverilog  >/dev/null 2>&1 || MISSING_PKGS+=(iverilog)
@@ -28,37 +49,21 @@ command -v verilator >/dev/null 2>&1 || MISSING_PKGS+=(verilator)
 command -v dot       >/dev/null 2>&1 || MISSING_PKGS+=(graphviz)
 command -v gcc       >/dev/null 2>&1 || MISSING_PKGS+=(gcc)
 command -v curl      >/dev/null 2>&1 || MISSING_PKGS+=(curl)
-if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
-    MISSING_PKGS+=(npm)
-fi
 
 if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
-    echo "      Installing missing packages: ${MISSING_PKGS[*]}"
-    if ! sudo dpkg --audit >/dev/null 2>&1; then
-        echo "      Detected interrupted package setup. Running sudo dpkg --configure -a..."
-        sudo dpkg --configure -a
-    fi
-    if ! sudo apt-get update; then
-        echo "ERROR: Failed to update package lists. Check your internet connection or close Software Manager / Synaptic / Update Manager if another apt process holds the lock."
-        exit 1
-    fi
-    if ! sudo apt-get install -y "${MISSING_PKGS[@]}"; then
-        echo "      Package install failed. Attempting to fix broken dependencies with sudo apt-get install -f -y..."
-        sudo apt-get install -f -y || true
-        if ! sudo apt-get install -y "${MISSING_PKGS[@]}"; then
-            echo "ERROR: Package install failed. Check your internet connection or close Software Manager / Synaptic / Update Manager if another apt process holds the lock."
-            exit 1
-        fi
-    fi
+    install_apt_pkgs "${MISSING_PKGS[@]}"
 else
     echo "      All apt packages already installed; skipping apt."
 fi
 
-# 2. Install netlistsvg globally via npm if missing
+# 2. Install netlistsvg globally via npm if missing (only install npm if missing too)
 echo "[2/5] Checking netlistsvg..."
 if command -v netlistsvg >/dev/null 2>&1; then
     echo "      netlistsvg already installed; skipping."
 else
+    if ! command -v npm >/dev/null 2>&1; then
+        install_apt_pkgs npm
+    fi
     echo "      Installing netlistsvg via npm..."
     if npm install -g netlistsvg 2>/dev/null; then
         echo "      netlistsvg installed."
@@ -68,39 +73,62 @@ else
     fi
 fi
 
-# 3. Pick parent directory for DSD folder (GUI dialog with CLI fallback)
+# 3. Pick parent directory for DSD folder (native GUI dialog required when available)
+PARENT_DIR=""
 pick_directory() {
-    local chosen=""
+    local rc=0
     if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
         if command -v zenity >/dev/null 2>&1; then
-            chosen="$(zenity --file-selection --directory \
+            echo "Opening folder picker dialog (zenity)..."
+            PARENT_DIR="$(zenity --file-selection --directory \
                 --title="Select parent folder for DSD workspace" \
-                --filename="${HOME}/" 2>/dev/null || true)"
+                --filename="${HOME}/")" || rc=$?
+            if [ "$rc" -ne 0 ] || [ -z "$PARENT_DIR" ]; then
+                echo "Setup cancelled by user."
+                exit 0
+            fi
+            return 0
         elif command -v kdialog >/dev/null 2>&1; then
-            chosen="$(kdialog --getexistingdirectory "$HOME" \
-                --title "Select parent folder for DSD workspace" 2>/dev/null || true)"
+            echo "Opening folder picker dialog (kdialog)..."
+            PARENT_DIR="$(kdialog --getexistingdirectory "$HOME" \
+                --title "Select parent folder for DSD workspace")" || rc=$?
+            if [ "$rc" -ne 0 ] || [ -z "$PARENT_DIR" ]; then
+                echo "Setup cancelled by user."
+                exit 0
+            fi
+            return 0
         fi
     fi
-    printf '%s' "$chosen"
+
+    echo "No GUI folder picker available (install zenity with: sudo apt install -y zenity)."
+    echo "Enter a full absolute path starting with '/' (or press Enter with nothing to cancel)."
+    while true; do
+        read -r -p "Parent directory for 'DSD': " PARENT_DIR
+        if [ -z "$PARENT_DIR" ]; then
+            echo "Setup cancelled by user."
+            exit 0
+        fi
+        # Strip accidental surrounding double or single quotes
+        PARENT_DIR="${PARENT_DIR%\"}"
+        PARENT_DIR="${PARENT_DIR#\"}"
+        PARENT_DIR="${PARENT_DIR%\'}"
+        PARENT_DIR="${PARENT_DIR#\'}"
+        if [[ "$PARENT_DIR" != /* ]]; then
+            echo "ERROR: '$PARENT_DIR' is not an absolute path. Please enter a full path starting with '/'."
+            continue
+        fi
+        break
+    done
 }
 
 echo ""
-DEFAULT_DIR="$HOME"
-PARENT_DIR="$(pick_directory)"
-
-if [ -z "$PARENT_DIR" ]; then
-    read -r -p "Enter parent directory where 'DSD' folder should be created [${DEFAULT_DIR}]: " PARENT_DIR
-    PARENT_DIR="${PARENT_DIR:-$DEFAULT_DIR}"
-fi
+pick_directory
 
 # Strip accidental surrounding double or single quotes
 PARENT_DIR="${PARENT_DIR%\"}"
 PARENT_DIR="${PARENT_DIR#\"}"
 PARENT_DIR="${PARENT_DIR%\'}"
 PARENT_DIR="${PARENT_DIR#\'}"
-
-# Expand ~ if user typed it
-PARENT_DIR="${PARENT_DIR/#\~/$HOME}"
 
 if [ ! -d "$PARENT_DIR" ]; then
     echo "Directory '$PARENT_DIR' does not exist. Creating it..."

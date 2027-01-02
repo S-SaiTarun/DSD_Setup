@@ -225,15 +225,15 @@ if "!PATH_CHANGED!"=="1" (
 )
 
 echo.
-set "DEFAULT_DIR=%USERPROFILE%"
 set "PARENT_DIR="
 echo Opening folder picker dialog...
-for /f "usebackq delims=" %%I in (`powershell -NoProfile -Sta -Command "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Select parent folder for DSD workspace'; $d.SelectedPath = $env:USERPROFILE; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }" 2^>nul`) do set "PARENT_DIR=%%I"
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Sta -Command "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.ShowInTaskbar = $false; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Select parent folder for DSD workspace'; $d.ShowNewFolderButton = $true; $res = $d.ShowDialog($f); $f.Dispose(); if ($res -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }"`) do set "PARENT_DIR=%%I"
 
 if not defined PARENT_DIR (
-    set /p "PARENT_DIR=Enter parent directory where 'DSD' folder should be created [%DEFAULT_DIR%]: "
+    echo Setup cancelled by user.
+    set "ERR=0"
+    goto :done
 )
-if not defined PARENT_DIR set "PARENT_DIR=%DEFAULT_DIR%"
 set "PARENT_DIR=%PARENT_DIR:"=%"
 if "%PARENT_DIR:~-1%"=="\" set "PARENT_DIR=%PARENT_DIR:~0,-1%"
 

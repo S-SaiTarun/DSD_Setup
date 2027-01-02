@@ -30,7 +30,7 @@ Tools and components prepared by the setup scripts:
 | :--- | :--- |
 | **Icarus Verilog (`iverilog`, `vvp`)** | Compiles and simulates Verilog designs and testbenches |
 | **GTKWave (`gtkwave`)** | Views `.vcd` timing waveforms generated during simulation |
-| **Yosys (`yosys`)** | Elaborates Verilog (`proc; opt`) and exports DOT and JSON netlists for schematics |
+| **Yosys (`yosys`)** | Checks hierarchy (`hierarchy -check -auto-top`), elaborates Verilog (`proc; opt`), and exports DOT and gate-level JSON (`techmap; opt`) netlists for schematics |
 | **Graphviz (`dot`)** | Renders Yosys DOT output into `<name>_rtl.svg` using orthogonal left-to-right routing |
 | **Verilator (`verilator`)** | Checks syntax, timing, and signal widths both live in VS Code and on demand |
 | **`netlistsvg`** | Converts Yosys JSON netlists into gate-level `<name>_gates.svg` diagrams |
@@ -99,16 +99,16 @@ VS Code renders each `$(name)` token below as a built-in Codicon icon on the bot
 | `$(sparkle) Auto TB` | Sparkle icon (purple `#c586c0`) | Runs `gen_tb` on the active `.v` file to create `tb_<module>.v` in the same folder with a truth-table header, `$monitor`, `$dumpfile`, optional clock/reset logic, and stimulus vectors. | When you have written a design module and want a starter testbench without typing boilerplate. |
 | `$(arrow-swap) Convert TB` | Swap-arrows icon (light blue `#9cdcfe`) | Runs `convert_tb` on the active testbench to write `<name>_iverilog<ext>` (or `<name>_iverilog.v`) adjusted for Icarus Verilog. | When adapting a Vivado-style testbench to simulate in Icarus Verilog. |
 | `$(pulse) Waveform` | Pulse icon (blue `#569cd6`) | Compiles all `*.v` files in the active folder, runs the simulation, and opens the generated `.vcd` file(s) in GTKWave. | When inspecting signal timing, clock edges, resets, or sequential state transitions visually. |
-| `$(circuit-board) Schematic` | Circuit-board icon (peach `#ce9178`) | Runs Yosys to generate `<name>_rtl.svg` (via `show -format dot` and Graphviz `dot` with `-Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9`, deleting the temporary `.dot` file) and `<name>_gates.svg` (via `write_json` and `netlistsvg` / `netlistsvg.cmd` with an injected white background), then opens both in VS Code. | When you want both a structured RTL block view and a gate-level diagram of your Verilog file. |
+| `$(circuit-board) Schematic` | Circuit-board icon (peach `#ce9178`) | Checks that `yosys` and `dot` (plus `netlistsvg.cmd` on Windows) are available, then runs Yosys to generate `<name>_rtl.svg` (`hierarchy -check -auto-top; proc; opt; show -format dot` rendered via Graphviz `dot -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9`, removing `<name>_rtl.dot`) and `<name>_gates.svg` (`hierarchy -check -auto-top; proc; opt; techmap; opt; write_json "<name>.json"` rendered via `netlistsvg` / `netlistsvg.cmd`, removing `<name>.json`, with an injected white background), and opens both in VS Code. | When you want both a structured RTL block view and a gate-level diagram of your Verilog file. |
 | `$(check) Lint` | Checkmark icon (yellow `#dcdcaa`) | Runs `verilator --lint-only --timing -Wall` on the active file. | When tracking down syntax issues, width mismatches, latches, or unused signals. Verilator also runs continuously in the editor. |
-| `$(trash) Clean` | Trash-can icon (red `#f44747`) | Deletes temporary `sim.out` and `design.json` plus `*.vcd`, `*_rtl.dot`, `*_rtl.svg`, and `*_gates.svg` in the active folder (and `*_sim` on Linux). | When you want to remove generated artifacts before submitting or archiving a lab folder. |
+| `$(trash) Clean` | Trash-can icon (red `#f44747`) | Deletes temporary `sim.out` and `design.json` plus `*.vcd`, `*_rtl.dot`, `*_rtl.svg`, `*_gates.svg`, and `<name>.json` in the active folder (and `*_sim` on Linux). | When you want to remove generated artifacts before submitting or archiving a lab folder. |
 
 <details>
 <summary><strong>Behavior details: gen_tb, convert_tb, and schematic.bat</strong></summary>
 
 - **`gen_tb` (`Auto TB`):** strips `//` and `/* ... */` comments, parses the first `module` declaration and up to 64 `input`/`output` ports (ignoring `inout`), detects clock names containing `clk` and common reset names (`rst`, `reset`, `rst_n`, `reset_n`, `n_rst`, `clr`, `clr_n`, `clear`, treating `n_` prefixes and `_n` suffixes as active-low). For 1 to 6 combinational input bits it emits an exhaustive `for` loop; above 6 bits it emits 20 `$random` vectors; with no non-clock/non-reset inputs it waits `#200;`. It does not add a `` `timescale `` directive.
 - **`convert_tb` (`Convert TB`):** adds `` `timescale 1ns/1ps `` if missing, inserts a `$dumpfile("dump.vcd")` and `$dumpvars` block after the module header if neither exists, replaces `$stop;` outside comments with `$finish;`, and comments out lines containing `glbl` with `// [convert_tb] `. It prints warnings if it detects common SystemVerilog keywords (suggesting `iverilog -g2012`) or Xilinx/Vivado primitives that plain Icarus Verilog may not simulate.
-- **`Schematic` on Windows:** `.vscode\schematic.bat` checks that `yosys`, `dot.exe`, and `netlistsvg.cmd` are on `PATH` before running and prints an error message if any is missing.
+- **`Schematic` checks and error messages:** on Linux, the button checks `yosys` and `dot` before running and suggests `sudo apt install yosys graphviz` if either is missing. On Windows, `.vscode\schematic.bat` checks `yosys`, `dot`, and `netlistsvg.cmd` on `PATH` and points to `C:\msys64\ucrt64\bin` (or re-running `setup_dsd.bat` for `netlistsvg.cmd`) if any is missing.
 
 </details>
 

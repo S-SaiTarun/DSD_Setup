@@ -240,7 +240,7 @@ echo.
 set "DEFAULT_DIR=%USERPROFILE%"
 set "PARENT_DIR="
 echo Opening folder picker dialog...
-for /f "usebackq delims=" %%I in (`powershell -NoProfile -Sta -Command "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Select parent folder for DSD workspace'; $d.SelectedPath = '%DEFAULT_DIR%'; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }"`) do set "PARENT_DIR=%%I"
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Sta -Command "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Select parent folder for DSD workspace'; $d.SelectedPath = $env:USERPROFILE; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }" 2^>nul`) do set "PARENT_DIR=%%I"
 
 if not defined PARENT_DIR (
     set /p "PARENT_DIR=Enter parent directory where 'DSD' folder should be created [%DEFAULT_DIR%]: "
@@ -249,7 +249,7 @@ if not defined PARENT_DIR set "PARENT_DIR=%DEFAULT_DIR%"
 set "PARENT_DIR=%PARENT_DIR:"=%"
 if "%PARENT_DIR:~-1%"=="\" set "PARENT_DIR=%PARENT_DIR:~0,-1%"
 
-if not exist "%PARENT_DIR%" (
+if not exist "%PARENT_DIR%\" (
     echo Directory "%PARENT_DIR%" does not exist. Creating it...
     mkdir "%PARENT_DIR%"
 )
@@ -561,21 +561,22 @@ echo.
 echo ## Recommended extensions
 echo 1. `mshr-h.veriloghdl` - Verilog syntax highlighting and Verilator linting
 echo 2. `seunlanlege.action-buttons` - Status bar buttons
-echo 3. `SimonSiefke.svg-preview` - Renders `schematic.svg` inside VS Code
+echo 3. `SimonSiefke.svg-preview` - Renders `^<name^>_rtl.svg` and `^<name^>_gates.svg` inside VS Code
 echo.
 echo ## Workflow
 echo Keep a `.v` file inside a circuit subfolder open as the active tab, then use the status bar buttons or `Terminal -^> Run Task...`:
 echo - **Auto TB**: runs `.vscode\gen_tb.exe` on the active `.v` file
-echo - **Convert TB**: runs `.vscode\convert_tb.exe` on a Vivado-style testbench to write `<name>_iverilog.v`
+echo - **Convert TB**: runs `.vscode\convert_tb.exe` on a Vivado-style testbench to write `^<name^>_iverilog.v`
 echo - **Simulate**: compiles `*.v` with `iverilog` and runs `vvp`
 echo - **Waveform**: compiles, simulates, and opens `.vcd` in GTKWave
-echo - **Schematic**: checks `yosys`, `dot.exe`, and `netlistsvg.cmd`, generates `<name>_rtl.svg` (Graphviz) and `<name>_gates.svg` (`netlistsvg` on a white background), and opens both in VS Code
+echo - **Schematic**: checks `yosys`, `dot`, and `netlistsvg.cmd`, generates `^<name^>_rtl.svg` ^(Graphviz^) and `^<name^>_gates.svg` ^(`netlistsvg` on a white background^), and opens both in VS Code
 echo - **Lint**: runs `verilator --lint-only --timing -Wall`
 echo - **Clean**: deletes temporary simulation and schematic files in the active folder
 echo.
-echo ## Recompile `gen_tb.c`
+echo ## Recompile `gen_tb.c` and `convert_tb.c`
 echo ```bat
 echo gcc -O2 .vscode\gen_tb.c -o .vscode\gen_tb.exe
+echo gcc -O2 .vscode\convert_tb.c -o .vscode\convert_tb.exe
 echo ```
 ) > "%DSD_DIR%\README.md"
 

@@ -174,7 +174,7 @@ cat << 'EOF' > "$DSD_DIR/.vscode/settings.json"
         "name": "$(circuit-board) Schematic",
         "color": "#ce9178",
         "singleInstance": true,
-        "command": "cd \"${fileDirname}\" && { command -v yosys >/dev/null 2>&1 && command -v dot >/dev/null 2>&1 || { echo 'ERROR: yosys or dot (Graphviz) not found. Install with: sudo apt install yosys graphviz'; exit 1; }; } && yosys -q -p \"read_verilog \\\"${file}\\\"; hierarchy -check -auto-top; proc; opt; show -format dot -prefix \\\"${fileBasenameNoExtension}_rtl\\\"\" && dot -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9 \"${fileBasenameNoExtension}_rtl.dot\" -o \"${fileBasenameNoExtension}_rtl.svg\" && rm -f \"${fileBasenameNoExtension}_rtl.dot\" && yosys -q -p \"read_verilog \\\"${file}\\\"; hierarchy -check -auto-top; proc; opt; techmap; opt; write_json \\\"${fileBasenameNoExtension}.json\\\"\" && netlistsvg \"${fileBasenameNoExtension}.json\" -o \"${fileBasenameNoExtension}_gates.svg\" && rm -f \"${fileBasenameNoExtension}.json\" && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' \"${fileBasenameNoExtension}_gates.svg\" && code \"${fileBasenameNoExtension}_rtl.svg\" \"${fileBasenameNoExtension}_gates.svg\""
+        "command": "cd \"${fileDirname}\" && { command -v yosys >/dev/null 2>&1 && command -v dot >/dev/null 2>&1 || { echo 'ERROR: yosys or dot (Graphviz) not found. Install with: sudo apt install yosys graphviz'; exit 1; }; } && { command -v netlistsvg >/dev/null 2>&1 || { echo 'ERROR: netlistsvg not found. Install with: sudo npm install -g netlistsvg'; exit 1; }; } && yosys -q -p \"read_verilog \\\"${file}\\\"; hierarchy -check -auto-top; proc; opt; show -format dot -prefix \\\"${fileBasenameNoExtension}_rtl\\\"\" && dot -Tsvg -Gsplines=ortho -Grankdir=LR -Gnodesep=0.6 -Granksep=0.9 \"${fileBasenameNoExtension}_rtl.dot\" -o \"${fileBasenameNoExtension}_rtl.svg\" && rm -f \"${fileBasenameNoExtension}_rtl.dot\" && yosys -q -p \"read_verilog \\\"${file}\\\"; hierarchy -check -auto-top; proc; opt; techmap; opt; write_json \\\"${fileBasenameNoExtension}.json\\\"\" && netlistsvg \"${fileBasenameNoExtension}.json\" -o \"${fileBasenameNoExtension}_gates.svg\" && rm -f \"${fileBasenameNoExtension}.json\" && sed -i 's/<svg\\([^>]*\\)>/<svg\\1><rect width=\"100%\" height=\"100%\" fill=\"white\"\\/>/' \"${fileBasenameNoExtension}_gates.svg\" && code \"${fileBasenameNoExtension}_rtl.svg\" \"${fileBasenameNoExtension}_gates.svg\""
       },
       {
         "name": "$(check) Lint",
@@ -206,14 +206,14 @@ EOF
 cat << 'EOF' > "$DSD_DIR/README.md"
 # Lightweight DSD / Verilog Environment
 
-A fast, zero-bloat Digital System Design (DSD) workspace using **Icarus Verilog**, **GTKWave**, **Yosys**, **Verilator**, **`netlistsvg`**, and a compiled C testbench generator (`gen_tb`).
+A lightweight Digital System Design (DSD) workspace using **Icarus Verilog**, **GTKWave**, **Yosys**, **Graphviz (`dot`)**, **Verilator**, **`netlistsvg`**, and compiled C helpers (`gen_tb` and `convert_tb`).
 
 ## 1. Required VS Code Extensions
 Open VS Code, press `Ctrl + Shift + X`, and install these 3 extensions:
 
 1. **Verilog-HDL/SystemVerilog/Bluespec SystemVerilog** (`mshr-h.veriloghdl`) — syntax highlighting & Verilator linting.
 2. **Action Buttons** (`seunlanlege.action-buttons`) — displays the clickable buttons on the bottom status bar.
-3. **SVG Preview** (`SimonSiefke.svg-preview`) — renders `schematic.svg` directly inside VS Code tabs instead of raw XML text.
+3. **SVG Preview** (`SimonSiefke.svg-preview`) — renders `<name>_rtl.svg` and `<name>_gates.svg` directly inside VS Code tabs instead of raw XML text.
 
 ## 2. How to Open the Workspace
 1. In VS Code, click **File → Open Folder...** and select this **`DSD`** folder.
@@ -230,7 +230,7 @@ Create a subfolder for each circuit inside `01_Combinational/`, `02_Sequential/`
 | **Waveform** | Compiles, simulates, and opens the `.vcd` waveform in **GTKWave**. |
 | **Schematic** | Runs **Yosys** to generate `<name>_rtl.svg` (structured RTL via Graphviz `dot`) and `<name>_gates.svg` (gate-level via **`netlistsvg`** on a white background), then opens both in VS Code. |
 | **Lint** | Runs `verilator --lint-only --timing -Wall` on the active file to catch syntax/width warnings. |
-| **Clean** | Deletes temporary files (`/tmp/sim.out`, `/tmp/design.json`, `*.vcd`, `*_sim`, `*_rtl.svg`, `*_gates.svg`) in the active folder. |
+| **Clean** | Deletes temporary files (`/tmp/sim.out`, `/tmp/design.json`, `*.vcd`, `*_sim`, `*_rtl.dot`, `*_rtl.svg`, `*_gates.svg`, `<name>.json`) in the active folder. |
 
 ## 4. Folder Structure
 - `01_Combinational/` — Gates, Adders, Subtractors, MUX/DeMUX, Decoders, Encoders
@@ -244,9 +244,10 @@ Create a subfolder for each circuit inside `01_Combinational/`, `02_Sequential/`
 
 ## 5. Notes
 - Always click a `.v` tab inside a circuit folder before hitting **Simulate**, **Waveform**, or **Schematic** (running them while inside `.vscode/` will report `*.v: No such file or directory`).
-- If you ever modify `.vscode/gen_tb.c`, recompile it once with:
+- If you ever modify `.vscode/gen_tb.c` or `.vscode/convert_tb.c`, recompile them with:
   ```bash
   gcc -O2 .vscode/gen_tb.c -o .vscode/gen_tb
+  gcc -O2 .vscode/convert_tb.c -o .vscode/convert_tb
   ```
 EOF
 

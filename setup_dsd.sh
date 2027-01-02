@@ -34,8 +34,22 @@ fi
 
 if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
     echo "      Installing missing packages: ${MISSING_PKGS[*]}"
-    sudo apt update
-    sudo apt install -y "${MISSING_PKGS[@]}"
+    if ! sudo dpkg --audit >/dev/null 2>&1; then
+        echo "      Detected interrupted package setup. Running sudo dpkg --configure -a..."
+        sudo dpkg --configure -a
+    fi
+    if ! sudo apt-get update; then
+        echo "ERROR: Failed to update package lists. Check your internet connection or close Software Manager / Synaptic / Update Manager if another apt process holds the lock."
+        exit 1
+    fi
+    if ! sudo apt-get install -y "${MISSING_PKGS[@]}"; then
+        echo "      Package install failed. Attempting to fix broken dependencies with sudo apt-get install -f -y..."
+        sudo apt-get install -f -y || true
+        if ! sudo apt-get install -y "${MISSING_PKGS[@]}"; then
+            echo "ERROR: Package install failed. Check your internet connection or close Software Manager / Synaptic / Update Manager if another apt process holds the lock."
+            exit 1
+        fi
+    fi
 else
     echo "      All apt packages already installed; skipping apt."
 fi

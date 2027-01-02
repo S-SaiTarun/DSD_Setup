@@ -101,7 +101,7 @@ if "!HAS_MSYS2!"=="0" (
 if "!NEED_WINGET!"=="1" (
     where winget >nul 2>&1
     if errorlevel 1 (
-        echo ERROR: winget is not available. Update "App Installer" from the Microsoft Store first.
+        echo ERROR: winget is not available. Ensure you are on Windows 10/11 and update "App Installer" from the Microsoft Store first.
         set "ERR=1"
         goto :fail
     )
@@ -110,30 +110,22 @@ if "!NEED_WINGET!"=="1" (
 echo [2/6] Installing only missing packages...
 
 if "!HAS_NODE!"=="0" (
-    echo       Installing Node.js LTS...
-    winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
-    if errorlevel 1 (
-        echo WARNING: winget failed to install Node.js LTS.
-    ) else (
-        where node >nul 2>&1 && set "HAS_NODE=1"
-        if exist "%NODE_BIN%\node.exe" set "HAS_NODE=1"
-        where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
-        if exist "%NODE_BIN%\npm.cmd" (
-            set "HAS_NPM=1"
-            set "NPM_CMD=%NODE_BIN%\npm.cmd"
-        )
+    call :install_winget_pkg "OpenJS.NodeJS.LTS" "Node.js LTS"
+    if errorlevel 1 goto :fail
+    where node >nul 2>&1 && set "HAS_NODE=1"
+    if exist "%NODE_BIN%\node.exe" set "HAS_NODE=1"
+    where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
+    if exist "%NODE_BIN%\npm.cmd" (
+        set "HAS_NPM=1"
+        set "NPM_CMD=%NODE_BIN%\npm.cmd"
     )
 ) else if "!HAS_NPM!"=="0" (
-    echo       Installing Node.js LTS ^(npm.cmd missing^)...
-    winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
-    if errorlevel 1 (
-        echo WARNING: winget failed to install Node.js LTS.
-    ) else (
-        where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
-        if exist "%NODE_BIN%\npm.cmd" (
-            set "HAS_NPM=1"
-            set "NPM_CMD=%NODE_BIN%\npm.cmd"
-        )
+    call :install_winget_pkg "OpenJS.NodeJS.LTS" "Node.js LTS (npm.cmd missing)"
+    if errorlevel 1 goto :fail
+    where npm.cmd >nul 2>&1 && set "HAS_NPM=1"
+    if exist "%NODE_BIN%\npm.cmd" (
+        set "HAS_NPM=1"
+        set "NPM_CMD=%NODE_BIN%\npm.cmd"
     )
 ) else (
     echo       Skipping Node.js / npm ^(already installed^).
@@ -149,13 +141,9 @@ if "!HAS_GRAPHVIZ!"=="0" set "NEED_MSYS_INSTALL=1"
 
 if "!NEED_MSYS_INSTALL!"=="1" (
     if "!HAS_MSYS2!"=="0" (
-        echo       Installing MSYS2...
-        winget install -e --id MSYS2.MSYS2 --accept-package-agreements --accept-source-agreements
-        if errorlevel 1 (
-            echo WARNING: winget failed to install MSYS2.
-        ) else if exist "%MSYS_BASH%" (
-            set "HAS_MSYS2=1"
-        )
+        call :install_winget_pkg "MSYS2.MSYS2" "MSYS2"
+        if errorlevel 1 goto :fail
+        if exist "%MSYS_BASH%" set "HAS_MSYS2=1"
     ) else (
         echo       Skipping MSYS2 installer ^(already present at C:\msys64^).
     )
@@ -294,7 +282,7 @@ if exist "%SCRIPT_DIR%gen_tb.c" (
     )
     curl.exe -fsSL "%GEN_TB_URL%" -o "%GEN_TB_C%"
     if errorlevel 1 (
-        echo ERROR: Failed to download gen_tb.c from %GEN_TB_URL%.
+        echo ERROR: Failed to download gen_tb.c from %GEN_TB_URL%. Check your internet connection, close any running installer or Microsoft Store window, or re-run as Administrator if permission was denied.
         set "ERR=1"
         goto :fail
     )
@@ -316,7 +304,7 @@ if exist "%SCRIPT_DIR%convert_tb.c" (
     )
     curl.exe -fsSL "%CONVERT_TB_URL%" -o "%CONVERT_TB_C%"
     if errorlevel 1 (
-        echo ERROR: Failed to download convert_tb.c from %CONVERT_TB_URL%.
+        echo ERROR: Failed to download convert_tb.c from %CONVERT_TB_URL%. Check your internet connection, close any running installer or Microsoft Store window, or re-run as Administrator if permission was denied.
         set "ERR=1"
         goto :fail
     )
@@ -605,6 +593,22 @@ echo Script exited with error code %ERR%.
 echo.
 pause
 exit /b %ERR%
+
+:install_winget_pkg
+set "PKG_ID=%~1"
+set "PKG_LABEL=%~2"
+echo       Installing !PKG_LABEL!...
+winget install -e --id !PKG_ID! --accept-package-agreements --accept-source-agreements
+if errorlevel 1 (
+    echo       Install failed for !PKG_LABEL!. Retrying with --source winget...
+    winget install -e --id !PKG_ID! --source winget --accept-package-agreements --accept-source-agreements
+    if errorlevel 1 (
+        echo ERROR: Failed to install !PKG_LABEL!. Check your internet connection, close any running installer or Microsoft Store window, or re-run as Administrator if permission was denied.
+        set "ERR=1"
+        exit /b 1
+    )
+)
+exit /b 0
 
 :add_user_path
 set "ENTRY=%~1"
